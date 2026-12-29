@@ -17,11 +17,15 @@ export function getDbStatus() {
 }
 
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI?.trim()
+  const uri = process.env.MONGODB_URI?.trim() || process.env.MONGO_URI?.trim()
 
-  if (!uri || uri.includes('YOUR_USERNAME') || uri.includes('YOUR_CLUSTER')) {
+  if (
+    !uri ||
+    !/^mongodb(?:\+srv)?:\/\//i.test(uri) ||
+    /your_mongodb_connection_string|YOUR_USERNAME|YOUR_CLUSTER|<username>|<password>|<cluster>/i.test(uri)
+  ) {
     throw new Error(
-      'MONGODB_URI is missing or still contains placeholder values. Copy server/.env.example to server/.env and set your MongoDB Atlas connection string.'
+      'MONGODB_URI is missing, invalid, or still contains placeholder values. Copy server/.env.example to server/.env and set your MongoDB Atlas connection string.'
     )
   }
 

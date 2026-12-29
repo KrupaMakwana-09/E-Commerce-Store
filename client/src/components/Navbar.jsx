@@ -151,7 +151,7 @@ export default function Navbar({ onOpenSearch }) {
                     to="/profile"
                     className="flex items-center justify-between px-4 py-2.5 text-xs uppercase tracking-[0.14em] text-[#32302C] hover:bg-[#F3EFE9] transition-colors"
                   >
-                    Profile & Security
+                    My Account
                   </Link>
                   <Link
                     to="/orders"
@@ -192,14 +192,16 @@ export default function Navbar({ onOpenSearch }) {
               )}
             </div>
 
-            <Link
-              to="/admin"
-              className="hidden sm:inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] px-2.5 py-1.5 border border-[#E4DDD2] text-[#32302C] hover:border-[#BFA065] hover:text-[#9A7C45] transition-colors"
-              title="Preview Admin Dashboard"
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span className="hidden xl:inline">Admin</span>
-            </Link>
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="hidden sm:inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] px-2.5 py-1.5 border border-[#E4DDD2] text-[#32302C] hover:border-[#BFA065] hover:text-[#9A7C45] transition-colors"
+                title="Admin Dashboard"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span className="hidden xl:inline">Admin</span>
+              </Link>
+            )}
 
             <button
               onClick={openDrawer}
@@ -277,12 +279,14 @@ export default function Navbar({ onOpenSearch }) {
               >
                 {isAuthenticated ? 'View Saved Pieces' : 'Sign In / Create Account'}
               </Link>
-              <Link
-                to="/admin"
-                className="block w-full py-3 text-center border border-[#121211] text-[#121211] text-xs uppercase tracking-[0.22em]"
-              >
-                Admin Dashboard
-              </Link>
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  className="block w-full py-3 text-center border border-[#121211] text-[#121211] text-xs uppercase tracking-[0.22em]"
+                >
+                  Admin Dashboard
+                </Link>
+              )}
             </div>
           </aside>
         </div>

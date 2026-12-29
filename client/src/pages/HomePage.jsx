@@ -138,6 +138,8 @@ export default function HomePage() {
             <img
               src={MEDIA.women.ivoryBlazer}
               alt="Women Western Collection"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-top transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#121211]/70 via-[#121211]/10 to-transparent" />
@@ -162,6 +164,8 @@ export default function HomePage() {
             <img
               src={MEDIA.women.ivoryAnarkali}
               alt="Women Ethnic Collection"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-top transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#121211]/70 via-[#121211]/10 to-transparent" />
@@ -189,6 +193,8 @@ export default function HomePage() {
               <img
                 src={MEDIA.hero.kidsCampaign}
                 alt="Select Dresses Kids Collection Ages 1 to 12"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover object-center"
               />
             </div>

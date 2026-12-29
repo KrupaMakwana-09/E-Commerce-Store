@@ -176,6 +176,21 @@ export const api = {
       request(`/notifications/read-all${buildQueryString(params)}`, { method: 'PATCH' }),
     sendContact: (payload) =>
       request('/notifications/contact', { method: 'POST', body: JSON.stringify(payload) }),
+    subscribeNewsletter: (email) =>
+      request('/notifications/newsletter', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    requestNewsletterManagement: (email) =>
+      request('/notifications/newsletter/manage', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    unsubscribeNewsletter: (token) =>
+      request('/notifications/newsletter/unsubscribe', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      }),
   },
   cart: {
     get: () => request('/cart'),

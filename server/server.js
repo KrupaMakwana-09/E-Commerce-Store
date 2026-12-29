@@ -3,6 +3,7 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import helmet from 'helmet'
 import morgan from 'morgan'
+import { rateLimit } from 'express-rate-limit'
 import { connectDB, disconnectDB, getDbStatus } from './config/db.js'
 import { notFound, errorHandler } from './middleware/errorHandler.js'
 import productRoutes from './routes/productRoutes.js'
@@ -21,31 +22,122 @@ import notificationRoutes from './routes/notificationRoutes.js'
 dotenv.config()
 
 const app = express()
+const isProduction = process.env.NODE_ENV === 'production'
 
 // Security & logging middleware
 app.use(helmet())
 
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+const configuredOrigins = (process.env.CLIENT_ORIGIN || (isProduction ? '' : 'http://localhost:5173'))
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean)
+if (isProduction && configuredOrigins.length === 0) {
+  throw new Error('CLIENT_ORIGIN must contain the HTTPS storefront origin in production.')
+}
+
+const allowedOrigins = configuredOrigins.map((origin) => {
+  let parsed
+  try {
+    parsed = new URL(origin)
+  } catch {
+    throw new Error(`Invalid CLIENT_ORIGIN value: ${origin}`)
+  }
+  if (
+    parsed.origin !== origin.replace(/\/+$/, '') ||
+    (isProduction && (parsed.protocol !== 'https:' || /localhost|127\.0\.0\.1/i.test(parsed.hostname)))
+  ) {
+    throw new Error(`CLIENT_ORIGIN must be an origin${isProduction ? ' using HTTPS' : ''}: ${origin}`)
+  }
+  return parsed.origin
+})
+
+const proxyHops = process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : 0
+if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 5) {
+  throw new Error('TRUST_PROXY must be an integer from 0 to 5.')
+}
+if (proxyHops > 0) app.set('trust proxy', proxyHops)
+
+const rateLimitResponse = {
+  success: false,
+  message: 'Too many requests. Please wait a little and try again.',
+}
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isProduction ? 300 : 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const registrationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const recoveryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const contactLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const newsletterLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
+const paymentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: rateLimitResponse,
+})
 
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow server-to-server requests, curl, and Postman (no Origin header)
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true)
       }
-      return callback(new Error(`CORS policy blocked origin: ${origin}`))
+      const error = new Error('Origin is not allowed by the CORS policy.')
+      error.statusCode = 403
+      return callback(error)
     },
     credentials: true,
   })
 )
 
+app.use('/api', apiLimiter)
+app.use('/api/auth/login', loginLimiter)
+app.use('/api/auth/register', registrationLimiter)
+app.use('/api/auth/signup', registrationLimiter)
+app.use('/api/auth/forgot-password', recoveryLimiter)
+app.use('/api/auth/reset-password', recoveryLimiter)
+app.use('/api/notifications/contact', contactLimiter)
+app.use('/api/notifications/newsletter', newsletterLimiter)
+app.use('/api/payments', paymentLimiter)
+
 app.use(
   express.json({
-    limit: '1mb',
+    limit: '256kb',
     verify: (req, _res, buf) => {
       if (req.originalUrl?.startsWith('/api/payments/webhook')) {
         req.rawBody = buf
@@ -53,9 +145,9 @@ app.use(
     },
   })
 )
-app.use(express.urlencoded({ extended: true, limit: '1mb' }))
+app.use(express.urlencoded({ extended: false, limit: '32kb' }))
 
-if (process.env.NODE_ENV !== 'production') {
+if (!isProduction) {
   app.use(morgan('dev'))
 }
 

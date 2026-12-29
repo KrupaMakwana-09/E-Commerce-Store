@@ -1,14 +1,138 @@
+import crypto from 'node:crypto'
 import Notification from '../models/Notification.js'
+import NewsletterSubscriber from '../models/NewsletterSubscriber.js'
 import Product from '../models/Product.js'
 import { sendEmail } from '../utils/emailService.js'
 import {
   welcomeEmail,
+  newsletterWelcomeEmail,
+  newsletterManagementEmail,
   orderConfirmationEmail,
   paymentSuccessEmail,
   paymentFailedEmail,
+  refundUpdateEmail,
   orderStatusUpdateEmail,
   adminNewOrderEmail,
 } from '../utils/emailTemplates.js'
+
+function createUnsubscribeToken() {
+  const token = crypto.randomBytes(32).toString('hex')
+  return {
+    token,
+    hash: crypto.createHash('sha256').update(token).digest('hex'),
+  }
+}
+
+async function reactivateNewsletterSubscriber(subscriber, unsubscribeTokenHash) {
+  return NewsletterSubscriber.findOneAndUpdate(
+    { _id: subscriber._id, isActive: false },
+    {
+      $set: { isActive: true, unsubscribeTokenHash },
+      $unset: { managementEmailSentAt: 1 },
+    },
+    { new: true }
+  )
+}
+
+export async function subscribeToNewsletter(email) {
+  let subscriber = await NewsletterSubscriber.findOne({ email })
+  if (subscriber?.isActive) return { alreadySubscribed: true }
+
+  const unsubscribeToken = createUnsubscribeToken()
+
+  if (subscriber) {
+    subscriber = await reactivateNewsletterSubscriber(subscriber, unsubscribeToken.hash)
+    if (!subscriber) return { alreadySubscribed: true }
+  } else {
+    try {
+      subscriber = await NewsletterSubscriber.create({
+        email,
+        isActive: true,
+        unsubscribeTokenHash: unsubscribeToken.hash,
+      })
+    } catch (err) {
+      if (err.code !== 11000) throw err
+
+      subscriber = await NewsletterSubscriber.findOne({ email })
+      if (!subscriber) throw err
+      if (subscriber.isActive) return { alreadySubscribed: true }
+
+      subscriber = await reactivateNewsletterSubscriber(subscriber, unsubscribeToken.hash)
+      if (!subscriber) return { alreadySubscribed: true }
+    }
+  }
+
+  const emailResult = await sendEmail({
+    to: email,
+    ...newsletterWelcomeEmail(unsubscribeToken.token),
+  })
+  if (emailResult.ok) {
+    await NewsletterSubscriber.updateOne(
+      { _id: subscriber._id, unsubscribeTokenHash: unsubscribeToken.hash },
+      { $set: { managementEmailSentAt: new Date() } }
+    )
+  }
+  return { alreadySubscribed: false, emailSent: emailResult.ok }
+}
+
+export async function requestNewsletterManagementLink(email) {
+  const subscriber = await NewsletterSubscriber.findOne({ email, isActive: true })
+    .select('+unsubscribeTokenHash +managementEmailSentAt')
+    .lean()
+  if (!subscriber) return
+
+  const cooldownUntil = new Date(Date.now() - 5 * 60 * 1000)
+  const token = createUnsubscribeToken()
+  const eligibleFilter = {
+    _id: subscriber._id,
+    isActive: true,
+    $or: [
+      { managementEmailSentAt: null },
+      { managementEmailSentAt: { $exists: false } },
+      { managementEmailSentAt: { $lte: cooldownUntil } },
+    ],
+  }
+  const claimed = await NewsletterSubscriber.findOneAndUpdate(
+    eligibleFilter,
+    {
+      $set: {
+        unsubscribeTokenHash: token.hash,
+        managementEmailSentAt: new Date(),
+      },
+    },
+    { new: true }
+  )
+  if (!claimed) return
+
+  const emailResult = await sendEmail({
+    to: email,
+    ...newsletterManagementEmail(token.token),
+  })
+  if (!emailResult.ok) {
+    const rollback = { $set: { unsubscribeTokenHash: subscriber.unsubscribeTokenHash } }
+    if (subscriber.managementEmailSentAt) {
+      rollback.$set.managementEmailSentAt = subscriber.managementEmailSentAt
+    } else {
+      rollback.$unset = { managementEmailSentAt: 1 }
+    }
+    await NewsletterSubscriber.updateOne(
+      { _id: subscriber._id, unsubscribeTokenHash: token.hash },
+      rollback
+    )
+  }
+}
+
+export async function unsubscribeFromNewsletter(token) {
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex')
+  const subscriber = await NewsletterSubscriber.findOneAndUpdate(
+    { unsubscribeTokenHash: tokenHash, isActive: true },
+    { $set: { isActive: false } },
+    { new: true }
+  )
+  if (subscriber) return true
+
+  return Boolean(await NewsletterSubscriber.findOne({ unsubscribeTokenHash: tokenHash }).select('_id'))
+}
 
 async function createNotificationSafe(payload) {
   try {
@@ -141,7 +265,7 @@ export async function notifyPaymentVerified(order, payment) {
   await Promise.allSettled(tasks)
 }
 
-export async function notifyPaymentFailed(order, reason) {
+export async function notifyPaymentFailed(order, reason, payment) {
   const custEmail = order.shippingAddress?.email
   const tasks = [
     createNotificationSafe({
@@ -151,6 +275,7 @@ export async function notifyPaymentFailed(order, reason) {
       title: `Payment Incomplete (${order.orderNumber})`,
       message: reason || 'Payment failed or was cancelled. You can retry anytime.',
       link: `/orders/${order._id}`,
+      ...(payment?._id ? { eventKey: `pay_failed:user:${payment._id}` } : {}),
     }),
   ]
 
@@ -191,13 +316,22 @@ export async function notifyOrderStatusChanged(order) {
 }
 
 export async function notifyRefundUpdate(order, statusLabel) {
-  await createNotificationSafe({
-    recipient: order.user,
-    recipientRole: 'user',
-    type: 'refund_update',
-    title: `Refund Update (${order.orderNumber})`,
-    message: `Your refund status is now ${statusLabel}.`,
-    link: `/orders/${order._id}`,
-    eventKey: `refund:${order._id}:${statusLabel}`,
-  })
+  const tasks = [
+    createNotificationSafe({
+      recipient: order.user,
+      recipientRole: 'user',
+      type: 'refund_update',
+      title: `Refund Update (${order.orderNumber})`,
+      message: `Your refund status is now ${statusLabel}.`,
+      link: `/orders/${order._id}`,
+      eventKey: `refund:${order._id}:${statusLabel}`,
+    }),
+  ]
+
+  const custEmail = order.shippingAddress?.email
+  if (custEmail) {
+    tasks.push(sendEmail({ to: custEmail, ...refundUpdateEmail(order, statusLabel) }))
+  }
+
+  await Promise.allSettled(tasks)
 }

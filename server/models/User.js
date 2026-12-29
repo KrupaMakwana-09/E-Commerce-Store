@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const SALT_ROUNDS = 12
+const MAX_BCRYPT_PASSWORD_BYTES = 72
 
 const userSchema = new mongoose.Schema(
   {
@@ -55,6 +56,9 @@ const userSchema = new mongoose.Schema(
 )
 
 userSchema.methods.setPassword = async function setPassword(plainPassword) {
+  if (Buffer.byteLength(plainPassword, 'utf8') > MAX_BCRYPT_PASSWORD_BYTES) {
+    throw new Error(`Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`)
+  }
   this.passwordHash = await bcrypt.hash(plainPassword, SALT_ROUNDS)
 }
 

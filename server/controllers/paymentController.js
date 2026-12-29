@@ -304,10 +304,11 @@ export const recordPaymentFailure = asyncHandler(async (req, res) => {
 
   const failedOrder = await Order.findOneAndUpdate(
     { _id: payment.order, paymentStatus: { $ne: 'Paid' } },
-    { $set: { paymentStatus: 'Failed' } }
+    { $set: { paymentStatus: 'Failed' } },
+    { new: true }
   )
   if (failedOrder) {
-    notifyPaymentFailed(failedOrder, reason).catch(() => {})
+    notifyPaymentFailed(failedOrder, reason, updatedPayment).catch(() => {})
   }
 
   return res.status(200).json({
@@ -402,17 +403,25 @@ export const handleWebhook = asyncHandler(async (req, res) => {
     }
   } else if (event === 'payment.failed') {
     if (payment.status !== 'Paid') {
-      await Payment.findByIdAndUpdate(payment._id, {
+      const failedPayment = await Payment.findByIdAndUpdate(payment._id, {
         $set: {
           status: 'Failed',
           failureReason: payEntity?.error_description || 'Payment failed at gateway.',
         },
         $push: { processedWebhookEvents: eventKey },
-      })
-      await Order.findOneAndUpdate(
+      }, { new: true })
+      const failedOrder = await Order.findOneAndUpdate(
         { _id: payment.order, paymentStatus: { $ne: 'Paid' } },
-        { $set: { paymentStatus: 'Failed' } }
+        { $set: { paymentStatus: 'Failed' } },
+        { new: true }
       )
+      if (failedOrder) {
+        notifyPaymentFailed(
+          failedOrder,
+          payEntity?.error_description || 'Payment failed at gateway.',
+          failedPayment
+        ).catch(() => {})
+      }
     }
   } else if (event === 'refund.created') {
     await Payment.findByIdAndUpdate(payment._id, {
@@ -423,9 +432,10 @@ export const handleWebhook = asyncHandler(async (req, res) => {
       },
       $push: { processedWebhookEvents: eventKey },
     })
-    await Order.findByIdAndUpdate(payment.order, {
+    const refundOrder = await Order.findByIdAndUpdate(payment.order, {
       $set: { paymentStatus: 'Refund Pending' },
     })
+    if (refundOrder) notifyRefundUpdate(refundOrder, 'Pending').catch(() => {})
   } else if (event === 'refund.processed') {
     await Payment.findByIdAndUpdate(payment._id, {
       $set: {
@@ -445,6 +455,8 @@ export const handleWebhook = asyncHandler(async (req, res) => {
       $set: { refundStatus: 'Failed' },
       $push: { processedWebhookEvents: eventKey },
     })
+    const refundOrder = await Order.findById(payment.order)
+    if (refundOrder) notifyRefundUpdate(refundOrder, 'Failed').catch(() => {})
   }
 
   return res.status(200).json({ received: true })
@@ -513,6 +525,10 @@ export const initiateRefund = asyncHandler(async (req, res) => {
     { $set: { paymentStatus: nextPaymentStatus } },
     { new: true }
   )
+
+  if (updatedOrder) {
+    notifyRefundUpdate(updatedOrder, nextRefundStatus).catch(() => {})
+  }
 
   return res.status(200).json({
     success: true,

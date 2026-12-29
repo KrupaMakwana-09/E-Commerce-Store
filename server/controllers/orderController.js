@@ -7,6 +7,10 @@ import {
 import { asyncHandler } from '../middleware/errorHandler.js'
 import { notifyOrderStatusChanged } from '../services/notificationService.js'
 
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function buildOrderFilter(query, userFilter = {}) {
   const filter = { ...userFilter }
 
@@ -15,7 +19,8 @@ function buildOrderFilter(query, userFilter = {}) {
   }
 
   if (query.search) {
-    filter.orderNumber = { $regex: String(query.search).trim(), $options: 'i' }
+    const search = String(query.search).trim().slice(0, 100)
+    if (search) filter.orderNumber = { $regex: escapeRegex(search), $options: 'i' }
   }
 
   if (query.startDate || query.endDate) {

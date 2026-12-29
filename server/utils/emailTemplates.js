@@ -85,6 +85,37 @@ export function welcomeEmail(user) {
   }
 }
 
+export function newsletterWelcomeEmail(unsubscribeToken) {
+  const clientUrl = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173'
+  const unsubscribeUrl = `${clientUrl}/private-list?token=${encodeURIComponent(unsubscribeToken)}`
+  return {
+    subject: 'Welcome to the Select Dresses Private List',
+    html: buildEmailLayout({
+      eyebrow: 'The Private List',
+      title: 'You are on the list',
+      bodyHtml: `<p>Thank you for subscribing. We will share early invitations to limited capsule releases, festive lookbooks, and private atelier privileges.</p>
+        <p>To leave the Private List, <a href="${escapeHtml(unsubscribeUrl)}" style="color:#9A7C45;">manage your subscription here</a>.</p>`,
+      ctaText: 'Explore Collections',
+      ctaUrl: `${clientUrl}/women`,
+    }),
+  }
+}
+
+export function newsletterManagementEmail(unsubscribeToken) {
+  const clientUrl = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173'
+  return {
+    subject: 'Manage your Select Dresses Private List subscription',
+    html: buildEmailLayout({
+      eyebrow: 'Subscription Management',
+      title: 'Manage your Private List subscription',
+      bodyHtml: `<p>We received a request for a secure link to manage your Private List subscription. Use the button below to review and confirm your choice.</p>
+        <p>If you did not request this link, you can ignore this email.</p>`,
+      ctaText: 'Manage Subscription',
+      ctaUrl: `${clientUrl}/private-list?token=${encodeURIComponent(unsubscribeToken)}`,
+    }),
+  }
+}
+
 export function orderConfirmationEmail(order) {
   const clientUrl = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173'
   return {
@@ -128,6 +159,20 @@ export function paymentFailedEmail(order, reason) {
         <p><strong>Details:</strong> ${escapeHtml(reason || 'Transaction was declined or cancelled.')}</p>
         <p>You can retry payment anytime from your Order Details page.</p>`,
       ctaText: 'Retry Payment',
+      ctaUrl: `${clientUrl}/orders/${order._id}`,
+    }),
+  }
+}
+
+export function refundUpdateEmail(order, statusLabel) {
+  const clientUrl = process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || 'http://localhost:5173'
+  return {
+    subject: `Refund Update — ${order.orderNumber}`,
+    html: buildEmailLayout({
+      eyebrow: 'Refund Update',
+      title: `Your refund is ${statusLabel}`,
+      bodyHtml: `<p>The refund for order <strong>${escapeHtml(order.orderNumber)}</strong> is now <strong>${escapeHtml(statusLabel)}</strong>.</p>`,
+      ctaText: 'View Order Details',
       ctaUrl: `${clientUrl}/orders/${order._id}`,
     }),
   }

@@ -192,7 +192,25 @@ export const updateCoupon = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'Coupon not found.' })
   }
 
-  const updates = { ...req.body }
+  const editableFields = [
+    'code',
+    'description',
+    'discountType',
+    'discountValue',
+    'minOrderAmount',
+    'maxDiscountAmount',
+    'startDate',
+    'expiryDate',
+    'usageLimit',
+    'usageLimitPerUser',
+    'applicableCategories',
+    'isActive',
+  ]
+  const updates = Object.fromEntries(
+    editableFields
+      .filter((field) => Object.prototype.hasOwnProperty.call(req.body || {}, field))
+      .map((field) => [field, req.body[field]])
+  )
   if (updates.code !== undefined) {
     updates.code = String(updates.code).trim().toUpperCase()
     const conflict = await Coupon.findOne({
@@ -205,6 +223,9 @@ export const updateCoupon = asyncHandler(async (req, res) => {
         message: 'Another coupon with this code already exists.',
       })
     }
+  }
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ success: false, message: 'No editable coupon fields provided.' })
   }
 
   const updated = await Coupon.findByIdAndUpdate(

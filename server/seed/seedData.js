@@ -1,4 +1,4 @@
-// Catalog seed data matching existing Select Dresses storefront images (public/images/)
+// Catalog seed data matching existing Select Dresses storefront images (client/public/images/)
 export const SEED_PRODUCTS = [
   {
     sku: 'SD-W-101',

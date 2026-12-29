@@ -12,14 +12,18 @@ const AuthContext = createContext(null)
 const USERS_KEY = 'users'
 const CURRENT_USER_KEY = 'currentUser'
 
+function getInitialUser() {
+  if (!IS_DEMO_MODE) return null
+  try {
+    const storedUser = JSON.parse(localStorage.getItem(CURRENT_USER_KEY))
+    return storedUser ? { ...storedUser, role: 'user' } : null
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(CURRENT_USER_KEY)) || null
-    } catch {
-      return null
-    }
-  })
+  const [user, setUser] = useState(getInitialUser)
 
   const [registeredUsers, setRegisteredUsers] = useState(() => {
     try {
@@ -146,25 +150,13 @@ export function AuthProvider({ children }) {
 
       // Demo mode fallback
       const normalized = email.trim().toLowerCase()
-      if (normalized === 'admin@selectdresses.com' && password === 'admin123') {
-        const adminSession = {
-          id: 'admin-demo',
-          fullName: 'Atelier Admin',
-          email: 'admin@selectdresses.com',
-          phone: '+91 98000 00000',
-          role: 'admin',
-        }
-        setUser(adminSession)
-        return { ok: true, user: adminSession }
-      }
-
       const found = registeredUsers.find(
         (u) => u.email.toLowerCase() === normalized && u.password === password
       )
       if (!found) {
         return {
           ok: false,
-          message: 'Invalid email or password. Try signing up or using the demo admin account.',
+          message: 'Invalid email or password. Try creating an account.',
         }
       }
       const session = {
@@ -172,7 +164,7 @@ export function AuthProvider({ children }) {
         fullName: found.fullName,
         email: found.email,
         phone: found.phone,
-        role: found.role || 'user',
+        role: 'user',
       }
       setUser(session)
       return { ok: true, user: session }
@@ -240,19 +232,6 @@ export function AuthProvider({ children }) {
     [user, registeredUsers]
   )
 
-  const loginAsDemoAdmin = useCallback(() => {
-    if (!IS_DEMO_MODE) return null
-    const adminSession = {
-      id: 'admin-demo',
-      fullName: 'Atelier Admin',
-      email: 'admin@selectdresses.com',
-      phone: '+91 98000 00000',
-      role: 'admin',
-    }
-    setUser(adminSession)
-    return adminSession
-  }, [])
-
   const logout = useCallback(async () => {
     if (!IS_DEMO_MODE && getAuthToken()) {
       try {
@@ -272,13 +251,12 @@ export function AuthProvider({ children }) {
         loading,
         isDemoMode: IS_DEMO_MODE,
         isAuthenticated: !!user,
-        isAdmin: user?.role === 'admin',
+        isAdmin: !IS_DEMO_MODE && !loading && user?.role === 'admin',
         registeredUsers,
         signup,
         login,
         updateProfile,
         changePassword,
-        loginAsDemoAdmin,
         logout,
       }}
     >

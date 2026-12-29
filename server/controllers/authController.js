@@ -8,6 +8,11 @@ import { passwordResetEmail } from '../utils/emailTemplates.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD_LENGTH = 6
+const MAX_BCRYPT_PASSWORD_BYTES = 72
+
+function exceedsBcryptPasswordLimit(password) {
+  return Buffer.byteLength(password, 'utf8') > MAX_BCRYPT_PASSWORD_BYTES
+}
 
 function isValidPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -57,6 +62,12 @@ export const register = asyncHandler(async (req, res) => {
     return res.status(400).json({
       success: false,
       message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+    })
+  }
+  if (exceedsBcryptPasswordLimit(password)) {
+    return res.status(400).json({
+      success: false,
+      message: `Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`,
     })
   }
 
@@ -219,6 +230,12 @@ export const changePassword = asyncHandler(async (req, res) => {
       message: `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
     })
   }
+  if (exceedsBcryptPasswordLimit(newPassword)) {
+    return res.status(400).json({
+      success: false,
+      message: `New password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`,
+    })
+  }
 
   if (currentPassword === newPassword) {
     return res.status(400).json({
@@ -334,6 +351,12 @@ export const resetPassword = asyncHandler(async (req, res) => {
     return res.status(400).json({
       success: false,
       message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+    })
+  }
+  if (exceedsBcryptPasswordLimit(newPassword)) {
+    return res.status(400).json({
+      success: false,
+      message: `Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`,
     })
   }
 

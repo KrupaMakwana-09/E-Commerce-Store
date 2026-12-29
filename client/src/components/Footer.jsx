@@ -3,19 +3,37 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Instagram, Mail, MapPin, Phone } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
+import { api, IS_DEMO_MODE } from '../services/api'
 
 export default function Footer() {
   const [email, setEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const { showToast } = useToast()
+  const { isAdmin } = useAuth()
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault()
     if (!email.trim() || !email.includes('@')) {
       showToast('Please enter a valid email address.', 'error')
       return
     }
-    showToast('Welcome to the Select Dresses private list (demo).', 'success')
-    setEmail('')
+
+    if (IS_DEMO_MODE) {
+      showToast('Connect the Express backend to join the private list.', 'error')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const response = await api.notifications.subscribeNewsletter(email.trim())
+      showToast(response.message, 'success')
+      setEmail('')
+    } catch (err) {
+      showToast(err.message || 'Unable to subscribe right now. Please try again.', 'error')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -69,7 +87,8 @@ export default function Footer() {
               <li><Link to="/wishlist" className="hover:text-[#D8C39E] transition-colors">Wishlist</Link></li>
               <li><Link to="/login" className="hover:text-[#D8C39E] transition-colors">Sign In</Link></li>
               <li><Link to="/signup" className="hover:text-[#D8C39E] transition-colors">Create Account</Link></li>
-              <li><Link to="/admin" className="hover:text-[#D8C39E] transition-colors">Admin Portal</Link></li>
+              <li><Link to="/contact" className="hover:text-[#D8C39E] transition-colors">Contact Us</Link></li>
+              {isAdmin && <li><Link to="/admin" className="hover:text-[#D8C39E] transition-colors">Admin Portal</Link></li>}
             </ul>
           </div>
 
@@ -85,6 +104,8 @@ export default function Footer() {
             <form onSubmit={handleSubscribe} className="flex border-b border-[#FAF8F5]/35 pb-2 focus-within:border-[#BFA065] transition-colors">
               <input
                 type="email"
+                required
+                maxLength={254}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email address"
@@ -92,11 +113,15 @@ export default function Footer() {
               />
               <button
                 type="submit"
-                className="text-[11px] uppercase tracking-[0.2em] text-[#D8C39E] hover:text-[#FAF8F5] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                disabled={submitting}
+                className="text-[11px] uppercase tracking-[0.2em] text-[#D8C39E] hover:text-[#FAF8F5] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
-                Join <ArrowRight className="w-3.5 h-3.5" />
+                {submitting ? 'Joining' : 'Join'} <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </form>
+            <Link to="/private-list" className="inline-block text-xs text-[#FAF8F5]/60 underline decoration-[#BFA065]/50 underline-offset-4 transition-colors hover:text-[#D8C39E]">
+              Manage Private List subscription
+            </Link>
             <div className="flex items-center gap-4 pt-2 text-[#FAF8F5]/60">
               <a href="#top" aria-label="Instagram" className="hover:text-[#D8C39E] transition-colors">
                 <Instagram className="w-4 h-4" strokeWidth={1.5} />

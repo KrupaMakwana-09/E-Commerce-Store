@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ShieldCheck, Eye, EyeOff, Info, Lock } from 'lucide-react'
+import { Eye, EyeOff, Info, Lock } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { MEDIA } from '../config/media'
 
 export default function AuthPage({ mode = 'login' }) {
   const isSignup = mode === 'signup'
-  const { login, signup, loginAsDemoAdmin, isDemoMode } = useAuth()
+  const { login, signup, isDemoMode } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
 
@@ -57,13 +57,6 @@ export default function AuthPage({ mode = 'login' }) {
       showToast(`Welcome back, ${res.user.fullName}!`)
       navigate(res.user.role === 'admin' ? '/admin' : '/')
     }
-  }
-
-  const handleAdminDemo = () => {
-    const admin = loginAsDemoAdmin()
-    if (!admin) return
-    showToast('Signed in to Admin Dashboard (Demo Mode).', 'info')
-    navigate('/admin')
   }
 
   return (
@@ -195,15 +188,6 @@ export default function AuthPage({ mode = 'login' }) {
                 : 'Sign In'}
             </button>
           </form>
-
-          {!isSignup && isDemoMode && (
-            <button
-              onClick={handleAdminDemo}
-              className="w-full py-3.5 border border-[#BFA065] text-[#9A7C45] hover:bg-[#F4EDE0] text-[10px] uppercase tracking-[0.22em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4" /> Preview Admin Dashboard (Demo)
-            </button>
-          )}
 
           <p className="text-xs text-center text-[#756F66]">
             {isSignup ? (

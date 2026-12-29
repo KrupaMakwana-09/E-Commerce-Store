@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 
-const MIN_SECRET_LENGTH = 16
+const MIN_SECRET_LENGTH = 32
 
 export function getJwtSecret() {
   const secret = process.env.JWT_SECRET?.trim()
@@ -28,12 +28,12 @@ export function signToken(user) {
       tv: user.tokenVersion ?? 0,
     },
     getJwtSecret(),
-    { expiresIn }
+    { algorithm: 'HS256', expiresIn }
   )
 }
 
 export function verifyToken(token) {
-  return jwt.verify(token, getJwtSecret())
+  return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] })
 }
 
 export function extractBearerToken(req) {
