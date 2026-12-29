@@ -1,26 +1,24 @@
 import { Router } from 'express'
-import Order from '../models/Order.js'
+import {
+  getOrders,
+  getAdminOrders,
+  getOrderById,
+  cancelOrder,
+  updateOrderStatus,
+} from '../controllers/orderController.js'
+import { placeOrder } from '../controllers/checkoutController.js'
+import { protect, requireAdmin } from '../middleware/authMiddleware.js'
 
 const router = Router()
 
-router.get('/', async (_req, res) => {
-  const orders = await Order.find().sort({ createdAt: -1 })
-  res.json(orders)
-})
+router.use(protect)
 
-router.post('/', async (req, res) => {
-  const orderNumber = `SD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
-  const created = await Order.create({ ...req.body, orderNumber })
-  res.status(201).json(created)
-})
-
-router.patch('/:id/status', async (req, res) => {
-  const updated = await Order.findByIdAndUpdate(
-    req.params.id,
-    { status: req.body.status },
-    { new: true }
-  )
-  res.json(updated)
-})
+// Admin all-orders route must precede /:id
+router.get('/admin/all', requireAdmin, getAdminOrders)
+router.get('/', getOrders)
+router.post('/', placeOrder)
+router.get('/:id', getOrderById)
+router.patch('/:id/cancel', cancelOrder)
+router.patch('/:id/status', requireAdmin, updateOrderStatus)
 
 export default router

@@ -15,27 +15,26 @@ export default function CartPage() {
     total,
     appliedCoupon,
     setAppliedCoupon,
+    applyCouponCode,
     updateQuantity,
     removeItem,
+    clearCart,
   } = useCart()
   const { coupons } = useStore()
   const { showToast } = useToast()
   const [promoInput, setPromoInput] = useState('')
+  const [applyingPromo, setApplyingPromo] = useState(false)
 
-  const handleApplyPromo = (e) => {
+  const handleApplyPromo = async (e) => {
     e.preventDefault()
-    const code = promoInput.trim().toUpperCase()
-    const match = coupons.find((c) => c.code === code && c.active)
-    if (!match) {
-      showToast('Invalid or inactive promo code. Try SELECT10 or LUXE20.', 'error')
+    setApplyingPromo(true)
+    const res = await applyCouponCode(promoInput, coupons)
+    setApplyingPromo(false)
+    if (!res.ok) {
+      showToast(res.message, 'error')
       return
     }
-    if (subtotal < match.minOrder) {
-      showToast(`Minimum order of ${formatPrice(match.minOrder)} required for ${code}.`, 'error')
-      return
-    }
-    setAppliedCoupon(match)
-    showToast(`${code} applied — ${match.discountPercent}% savings unlocked!`)
+    showToast(res.message)
     setPromoInput('')
   }
 
@@ -157,14 +156,21 @@ export default function CartPage() {
                   />
                   <button
                     type="submit"
-                    className="px-4 bg-[#121211] text-[#FAF8F5] text-[10px] uppercase tracking-[0.2em] cursor-pointer"
+                    disabled={applyingPromo}
+                    className="px-4 bg-[#121211] text-[#FAF8F5] text-[10px] uppercase tracking-[0.2em] cursor-pointer disabled:opacity-60"
                   >
-                    Apply
+                    {applyingPromo ? '...' : 'Apply'}
                   </button>
                 </div>
                 {appliedCoupon && (
                   <div className="flex items-center justify-between text-xs text-[#9A7C45] pt-1">
-                    <span>Applied: {appliedCoupon.code} ({appliedCoupon.discountPercent}% off)</span>
+                    <span>
+                      Applied: {appliedCoupon.code} (
+                      {appliedCoupon.discountPercent
+                        ? `${appliedCoupon.discountPercent}% off`
+                        : formatPrice(discount)}
+                      )
+                    </span>
                     <button
                       type="button"
                       onClick={() => setAppliedCoupon(null)}
@@ -205,6 +211,19 @@ export default function CartPage() {
               >
                 Proceed to Checkout <ArrowRight className="w-4 h-4" />
               </Link>
+
+              <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] pt-1">
+                <Link to="/women" className="text-[#756F66] hover:text-[#121211] underline underline-offset-4">
+                  Continue Shopping
+                </Link>
+                <button
+                  type="button"
+                  onClick={clearCart}
+                  className="text-[#756F66] hover:text-rose-700 cursor-pointer"
+                >
+                  Clear Bag
+                </button>
+              </div>
 
               <p className="text-[10px] text-[#756F66] text-center leading-relaxed">
                 Demo Mode Preview: Checkout simulates an order locally without processing real payments.

@@ -7,19 +7,31 @@ import { useToast } from '../context/ToastContext'
 import { formatPrice } from '../data/products'
 
 export default function WishlistPage() {
-  const { wishlistIds, removeFromWishlist } = useWishlist()
+  const { wishlistIds, wishlistProducts, removeFromWishlist, moveToCart } = useWishlist()
   const { products } = useStore()
-  const { addItem, openDrawer } = useCart()
+  const { addItem, refreshCart, openDrawer } = useCart()
   const { showToast } = useToast()
 
-  const saved = products.filter((p) => wishlistIds.includes(p.id))
+  const saved =
+    wishlistProducts.length > 0
+      ? wishlistProducts.map((p) => ({ ...p, id: p.id || p._id }))
+      : products.filter((p) => wishlistIds.includes(p.id))
 
-  const moveToBag = (product) => {
-    addItem(product, {
+  const moveToBag = async (product) => {
+    const pid = product.id || product._id
+    const res = await moveToCart(pid, {
       size: product.sizes?.[0] || 'M',
       color: product.colors?.[0]?.name || 'Ivory',
     })
-    removeFromWishlist(product.id)
+    if (res) {
+      await refreshCart()
+    } else {
+      await addItem(product, {
+        size: product.sizes?.[0] || 'M',
+        color: product.colors?.[0]?.name || 'Ivory',
+      })
+      await removeFromWishlist(pid)
+    }
     showToast(`${product.name} moved to your bag.`)
     openDrawer()
   }

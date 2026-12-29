@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import AnnouncementBar from './AnnouncementBar'
+import NotificationBell from './NotificationBell'
 import { useCart } from '../context/CartContext'
 import { useWishlist } from '../context/WishlistContext'
 import { useAuth } from '../context/AuthContext'
@@ -116,7 +117,8 @@ export default function Navbar({ onOpenSearch }) {
               )}
             </Link>
 
-            {/* Account dropdown */}
+            {/* Account dropdown & Notifications */}
+            {isAuthenticated && <NotificationBell scope="user" />}
             <div className="relative">
               {isAuthenticated ? (
                 <button
@@ -145,6 +147,18 @@ export default function Navbar({ onOpenSearch }) {
                     <p className="text-xs font-medium text-[#121211] truncate">{user.fullName}</p>
                     <p className="text-[11px] text-[#756F66] truncate">{user.email}</p>
                   </div>
+                  <Link
+                    to="/profile"
+                    className="flex items-center justify-between px-4 py-2.5 text-xs uppercase tracking-[0.14em] text-[#32302C] hover:bg-[#F3EFE9] transition-colors"
+                  >
+                    Profile & Security
+                  </Link>
+                  <Link
+                    to="/orders"
+                    className="flex items-center justify-between px-4 py-2.5 text-xs uppercase tracking-[0.14em] text-[#32302C] hover:bg-[#F3EFE9] transition-colors"
+                  >
+                    My Orders
+                  </Link>
                   <Link
                     to="/wishlist"
                     className="flex items-center justify-between px-4 py-2.5 text-xs uppercase tracking-[0.14em] text-[#32302C] hover:bg-[#F3EFE9] transition-colors"

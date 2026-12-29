@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   Heart,
   Ruler,
   ShoppingBag,
+  Zap,
+  Minus,
+  Plus,
   Truck,
   RefreshCw,
   ShieldCheck,
@@ -21,6 +24,7 @@ import SizeGuideModal from '../components/SizeGuideModal'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { products, getProductById } = useStore()
   const { addItem, openDrawer } = useCart()
   const { isWishlisted, toggleWishlist } = useWishlist()
@@ -31,6 +35,7 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = useState('')
   const [selectedColor, setSelectedColor] = useState('')
   const [selectedSize, setSelectedSize] = useState('')
+  const [quantity, setQuantity] = useState(1)
   const [openAccordion, setOpenAccordion] = useState('details')
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false)
 
@@ -69,9 +74,30 @@ export default function ProductDetailPage() {
       showToast('Please select a size before adding to your bag.', 'error')
       return
     }
-    addItem(product, { size: selectedSize, color: selectedColor, quantity: 1 })
+    addItem(product, { size: selectedSize, color: selectedColor, quantity })
     showToast(`${product.name} (${selectedSize}) added to your bag.`)
     openDrawer()
+  }
+
+  const handleBuyNow = () => {
+    if (!selectedSize) {
+      showToast('Please select a size before proceeding.', 'error')
+      return
+    }
+    if (product.stock < quantity) {
+      showToast('Requested quantity exceeds available stock.', 'error')
+      return
+    }
+    navigate('/checkout', {
+      state: {
+        buyNow: {
+          product,
+          size: selectedSize,
+          color: selectedColor || product.colors?.[0]?.name || 'Default',
+          quantity,
+        },
+      },
+    })
   }
 
   const handleToggleWishlist = () => {
@@ -225,25 +251,54 @@ export default function ProductDetailPage() {
             )}
           </div>
 
-          {/* CTA Buttons */}
-          <div className="flex gap-3 pt-2">
-            <button
-              onClick={handleAddToBag}
-              className="btn-luxury flex-1 py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.26em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <ShoppingBag className="w-4 h-4" strokeWidth={1.6} /> Add to Bag
-            </button>
-            <button
-              onClick={handleToggleWishlist}
-              aria-label="Toggle wishlist"
-              className={`w-14 border flex items-center justify-center transition-colors cursor-pointer ${
-                wishlisted
-                  ? 'bg-[#F4EDE0] border-[#BFA065] text-[#9A7C45]'
-                  : 'border-[#121211] text-[#121211] hover:bg-[#F3EFE9]'
-              }`}
-            >
-              <Heart className="w-4 h-4" fill={wishlisted ? 'currentColor' : 'none'} />
-            </button>
+          {/* Quantity & CTA Buttons */}
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-[#756F66]">Quantity</span>
+              <div className="inline-flex items-center border border-[#CFC6B7]">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="w-9 h-9 flex items-center justify-center hover:bg-[#F3EFE9] cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="w-10 text-center text-xs">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(product.stock || 10, q + 1))}
+                  className="w-9 h-9 flex items-center justify-center hover:bg-[#F3EFE9] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleAddToBag}
+                className="btn-luxury flex-1 py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.26em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer"
+              >
+                <ShoppingBag className="w-4 h-4" strokeWidth={1.6} /> Add to Bag
+              </button>
+              <button
+                onClick={handleBuyNow}
+                className="flex-1 py-4 border border-[#121211] text-[#121211] hover:bg-[#F3EFE9] text-[11px] uppercase tracking-[0.26em] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Zap className="w-4 h-4 text-[#9A7C45]" strokeWidth={1.6} /> Buy Now
+              </button>
+              <button
+                onClick={handleToggleWishlist}
+                aria-label="Toggle wishlist"
+                className={`w-14 border flex items-center justify-center transition-colors cursor-pointer ${
+                  wishlisted
+                    ? 'bg-[#F4EDE0] border-[#BFA065] text-[#9A7C45]'
+                    : 'border-[#121211] text-[#121211] hover:bg-[#F3EFE9]'
+                }`}
+              >
+                <Heart className="w-4 h-4" fill={wishlisted ? 'currentColor' : 'none'} />
+              </button>
+            </div>
           </div>
 
           {/* Service highlights */}

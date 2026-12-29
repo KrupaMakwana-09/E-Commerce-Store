@@ -18,6 +18,9 @@ import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import OrderConfirmationPage from './pages/OrderConfirmationPage'
 import AuthPage from './pages/AuthPage'
+import ProfilePage from './pages/ProfilePage'
+import MyOrdersPage from './pages/MyOrdersPage'
+import OrderDetailsPage from './pages/OrderDetailsPage'
 import AdminDashboardPage from './pages/AdminDashboardPage'
 
 function AppShell() {
@@ -44,6 +47,9 @@ function AppShell() {
           <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/orders" element={<MyOrdersPage />} />
+          <Route path="/orders/:id" element={<OrderDetailsPage />} />
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>

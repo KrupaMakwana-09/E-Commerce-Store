@@ -1,18 +1,34 @@
 import { Router } from 'express'
-// Connect bcryptjs + jsonwebtoken + User model before deploying to production.
+import {
+  register,
+  login,
+  getMe,
+  updateProfile,
+  changePassword,
+  logout,
+  getAllUsers,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/authController.js'
+import { protect, requireAdmin } from '../middleware/authMiddleware.js'
 
 const router = Router()
 
-router.post('/register', async (_req, res) => {
-  res.status(501).json({ message: 'Connect User model + bcryptjs hashing before enabling registration.' })
-})
+// Public auth routes
+router.post('/register', register)
+router.post('/signup', register)
+router.post('/login', login)
+router.post('/forgot-password', forgotPassword)
+router.post('/reset-password', resetPassword)
 
-router.post('/login', async (_req, res) => {
-  res.status(501).json({ message: 'Connect User model + JWT signing before enabling authentication.' })
-})
+// Protected user profile & session routes
+router.get('/me', protect, getMe)
+router.put('/me', protect, updateProfile)
+router.patch('/profile', protect, updateProfile)
+router.put('/change-password', protect, changePassword)
+router.post('/logout', protect, logout)
 
-router.get('/me', async (_req, res) => {
-  res.status(501).json({ message: 'Attach JWT verification middleware before enabling /me.' })
-})
+// Admin-only routes
+router.get('/users', protect, requireAdmin, getAllUsers)
 
 export default router

@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ShieldCheck, Eye, EyeOff, Info } from 'lucide-react'
+import { ShieldCheck, Eye, EyeOff, Info, Lock } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { MEDIA } from '../config/media'
 
 export default function AuthPage({ mode = 'login' }) {
   const isSignup = mode === 'signup'
-  const { login, signup, loginAsDemoAdmin } = useAuth()
+  const { login, signup, loginAsDemoAdmin, isDemoMode } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
 
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -23,7 +24,7 @@ export default function AuthPage({ mode = 'login' }) {
 
   const update = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }))
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
@@ -36,7 +37,9 @@ export default function AuthPage({ mode = 'login' }) {
         setError('Passwords do not match.')
         return
       }
-      const res = signup(form)
+      setSubmitting(true)
+      const res = await signup(form)
+      setSubmitting(false)
       if (!res.ok) {
         setError(res.message)
         return
@@ -44,7 +47,9 @@ export default function AuthPage({ mode = 'login' }) {
       showToast(`Welcome to Select Dresses, ${res.user.fullName}!`)
       navigate('/')
     } else {
-      const res = login(form)
+      setSubmitting(true)
+      const res = await login(form)
+      setSubmitting(false)
       if (!res.ok) {
         setError(res.message)
         return
@@ -55,7 +60,8 @@ export default function AuthPage({ mode = 'login' }) {
   }
 
   const handleAdminDemo = () => {
-    loginAsDemoAdmin()
+    const admin = loginAsDemoAdmin()
+    if (!admin) return
     showToast('Signed in to Admin Dashboard (Demo Mode).', 'info')
     navigate('/admin')
   }
@@ -96,13 +102,23 @@ export default function AuthPage({ mode = 'login' }) {
             </h1>
           </div>
 
-          <div className="p-3.5 bg-[#F4EDE0] border border-[#BFA065]/40 flex gap-2.5 text-[11px] text-[#4F4A43]">
-            <Info className="w-4 h-4 text-[#9A7C45] shrink-0 mt-0.5" />
-            <p>
-              <strong>Demo Auth Mode:</strong> Accounts are stored locally in your browser. JWT +
-              MongoDB endpoints are scaffolded in <code className="text-[#121211]">server/routes/authRoutes.js</code>.
-            </p>
-          </div>
+          {isDemoMode ? (
+            <div className="p-3.5 bg-[#F4EDE0] border border-[#BFA065]/40 flex gap-2.5 text-[11px] text-[#4F4A43]">
+              <Info className="w-4 h-4 text-[#9A7C45] shrink-0 mt-0.5" />
+              <p>
+                <strong>Demo Auth Mode:</strong> Set <code className="text-[#121211]">VITE_API_BASE_URL</code> in{' '}
+                <code className="text-[#121211]">.env</code> to connect to the live Express + JWT + MongoDB API.
+              </p>
+            </div>
+          ) : (
+            <div className="p-3.5 bg-[#F4EDE0] border border-[#BFA065]/40 flex gap-2.5 text-[11px] text-[#4F4A43]">
+              <Lock className="w-4 h-4 text-[#9A7C45] shrink-0 mt-0.5" />
+              <p>
+                <strong>Secured with JWT:</strong> Passwords are hashed with bcrypt and sessions
+                are protected via signed tokens on the server.
+              </p>
+            </div>
+          )}
 
           {error && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 text-xs text-rose-800">
@@ -167,13 +183,20 @@ export default function AuthPage({ mode = 'login' }) {
 
             <button
               type="submit"
-              className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2"
+              disabled={submitting}
+              className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {isSignup ? 'Create Account' : 'Sign In'}
+              {submitting
+                ? isSignup
+                  ? 'Creating Account...'
+                  : 'Signing In...'
+                : isSignup
+                ? 'Create Account'
+                : 'Sign In'}
             </button>
           </form>
 
-          {!isSignup && (
+          {!isSignup && isDemoMode && (
             <button
               onClick={handleAdminDemo}
               className="w-full py-3.5 border border-[#BFA065] text-[#9A7C45] hover:bg-[#F4EDE0] text-[10px] uppercase tracking-[0.22em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"

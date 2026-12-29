@@ -1,9 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { api, IS_DEMO_MODE, getAuthToken, setAuthToken } from '../services/api'
 
 /**
- * AuthContext — Demo Local Storage Authentication
- * Preserves compatibility with legacy `currentUser` and `users` localStorage keys.
- * Ready to connect to `api.auth` (Express + JWT + MongoDB) when VITE_API_BASE_URL is set.
+ * AuthContext — JWT Backend + Demo Fallback Authentication
+ * - When `VITE_API_BASE_URL` is configured, connects to Express + MongoDB + JWT APIs.
+ * - Verifies stored JWT via `GET /api/auth/me` on mount and clears expired/revoked tokens.
+ * - Falls back cleanly to local demo mode when `VITE_API_BASE_URL` is unset.
  */
 const AuthContext = createContext(null)
 
@@ -27,6 +29,8 @@ export function AuthProvider({ children }) {
     }
   })
 
+  const [loading, setLoading] = useState(() => !IS_DEMO_MODE && Boolean(getAuthToken()))
+
   useEffect(() => {
     try {
       if (user) localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user))
@@ -37,6 +41,7 @@ export function AuthProvider({ children }) {
   }, [user])
 
   useEffect(() => {
+    if (!IS_DEMO_MODE) return
     try {
       localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers))
     } catch {
@@ -44,8 +49,57 @@ export function AuthProvider({ children }) {
     }
   }, [registeredUsers])
 
+  // Verify persisted JWT on startup in API mode
+  useEffect(() => {
+    if (IS_DEMO_MODE) return
+    const token = getAuthToken()
+    if (!token) {
+      setUser(null)
+      setLoading(false)
+      return
+    }
+
+    let cancelled = false
+    api.auth
+      .me()
+      .then((res) => {
+        if (!cancelled) setUser(res.user)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (err.status === 401 || err.status === 403) {
+          setAuthToken('')
+          setUser(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const signup = useCallback(
-    ({ fullName, email, phone, password }) => {
+    async ({ fullName, email, phone, password }) => {
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.auth.signup({
+            fullName: fullName.trim(),
+            email: email.trim().toLowerCase(),
+            phone: phone.trim(),
+            password,
+          })
+          setAuthToken(res.token)
+          setUser(res.user)
+          return { ok: true, user: res.user, message: res.message }
+        } catch (err) {
+          return { ok: false, message: err.message || 'Could not create account.' }
+        }
+      }
+
+      // Demo mode fallback
       const normalized = email.trim().toLowerCase()
       const exists = registeredUsers.some((u) => u.email.toLowerCase() === normalized)
       if (exists) {
@@ -56,7 +110,7 @@ export function AuthProvider({ children }) {
         fullName: fullName.trim(),
         email: normalized,
         phone: phone.trim(),
-        password, // DEMO ONLY: real backend hashes with bcrypt in MongoDB
+        password, // DEMO ONLY
         role: 'user',
         joinedAt: new Date().toISOString().split('T')[0],
       }
@@ -75,10 +129,23 @@ export function AuthProvider({ children }) {
   )
 
   const login = useCallback(
-    ({ email, password }) => {
-      const normalized = email.trim().toLowerCase()
+    async ({ email, password }) => {
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.auth.login({
+            email: email.trim().toLowerCase(),
+            password,
+          })
+          setAuthToken(res.token)
+          setUser(res.user)
+          return { ok: true, user: res.user, message: res.message }
+        } catch (err) {
+          return { ok: false, message: err.message || 'Invalid email or password.' }
+        }
+      }
 
-      // Demo admin shortcut (clearly labeled on UI as Demo Mode)
+      // Demo mode fallback
+      const normalized = email.trim().toLowerCase()
       if (normalized === 'admin@selectdresses.com' && password === 'admin123') {
         const adminSession = {
           id: 'admin-demo',
@@ -95,7 +162,10 @@ export function AuthProvider({ children }) {
         (u) => u.email.toLowerCase() === normalized && u.password === password
       )
       if (!found) {
-        return { ok: false, message: 'Invalid email or password. Try signing up or using the demo admin account.' }
+        return {
+          ok: false,
+          message: 'Invalid email or password. Try signing up or using the demo admin account.',
+        }
       }
       const session = {
         id: found.id,
@@ -110,7 +180,68 @@ export function AuthProvider({ children }) {
     [registeredUsers]
   )
 
+  const updateProfile = useCallback(
+    async ({ fullName, phone }) => {
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.auth.updateProfile({
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+          })
+          setUser(res.user)
+          return { ok: true, user: res.user, message: res.message }
+        } catch (err) {
+          if (err.status === 401) {
+            setAuthToken('')
+            setUser(null)
+          }
+          return { ok: false, message: err.message || 'Could not update profile.' }
+        }
+      }
+
+      if (!user) return { ok: false, message: 'Not signed in.' }
+      const updated = { ...user, fullName: fullName.trim(), phone: phone.trim() }
+      setUser(updated)
+      setRegisteredUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, fullName: updated.fullName, phone: updated.phone } : u))
+      )
+      return { ok: true, user: updated, message: 'Profile updated (Demo Mode).' }
+    },
+    [user]
+  )
+
+  const changePassword = useCallback(
+    async ({ currentPassword, newPassword }) => {
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.auth.changePassword({ currentPassword, newPassword })
+          if (res.token) setAuthToken(res.token)
+          if (res.user) setUser(res.user)
+          return { ok: true, message: res.message }
+        } catch (err) {
+          if (err.status === 401 && err.code) {
+            setAuthToken('')
+            setUser(null)
+          }
+          return { ok: false, message: err.message || 'Could not update password.' }
+        }
+      }
+
+      if (!user) return { ok: false, message: 'Not signed in.' }
+      const target = registeredUsers.find((u) => u.id === user.id)
+      if (!target || target.password !== currentPassword) {
+        return { ok: false, message: 'Current password is incorrect.' }
+      }
+      setRegisteredUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, password: newPassword } : u))
+      )
+      return { ok: true, message: 'Password updated (Demo Mode).' }
+    },
+    [user, registeredUsers]
+  )
+
   const loginAsDemoAdmin = useCallback(() => {
+    if (!IS_DEMO_MODE) return null
     const adminSession = {
       id: 'admin-demo',
       fullName: 'Atelier Admin',
@@ -122,7 +253,15 @@ export function AuthProvider({ children }) {
     return adminSession
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    if (!IS_DEMO_MODE && getAuthToken()) {
+      try {
+        await api.auth.logout()
+      } catch {
+        // Proceed with local cleanup even if token was already expired/revoked
+      }
+    }
+    setAuthToken('')
     setUser(null)
   }, [])
 
@@ -130,11 +269,15 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        loading,
+        isDemoMode: IS_DEMO_MODE,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
         registeredUsers,
         signup,
         login,
+        updateProfile,
+        changePassword,
         loginAsDemoAdmin,
         logout,
       }}

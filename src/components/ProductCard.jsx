@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Heart, ShoppingBag } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Heart, ShoppingBag, Zap } from 'lucide-react'
 import { formatPrice, getDiscountPercent } from '../data/products'
 import { useWishlist } from '../context/WishlistContext'
 import { useCart } from '../context/CartContext'
@@ -10,6 +10,7 @@ export default function ProductCard({ product }) {
   const { isWishlisted, toggleWishlist } = useWishlist()
   const { addItem, openDrawer } = useCart()
   const { showToast } = useToast()
+  const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
 
   const wishlisted = isWishlisted(product.id)
@@ -31,6 +32,25 @@ export default function ProductCard({ product }) {
     addItem(product, { size, color: product.colors?.[0]?.name })
     showToast(`Added ${product.name} (${size}) to your bag.`)
     openDrawer()
+  }
+
+  const handleBuyNow = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (product.stock <= 0) {
+      showToast('This piece is currently out of stock.', 'error')
+      return
+    }
+    navigate('/checkout', {
+      state: {
+        buyNow: {
+          product,
+          size: product.sizes?.[0] || 'M',
+          color: product.colors?.[0]?.name || 'Default',
+          quantity: 1,
+        },
+      },
+    })
   }
 
   return (
@@ -108,6 +128,12 @@ export default function ProductCard({ product }) {
               </button>
             ))}
           </div>
+          <button
+            onClick={handleBuyNow}
+            className="mt-2 w-full py-1.5 bg-[#121211] text-[#FAF8F5] text-[9px] uppercase tracking-[0.22em] hover:bg-[#32302C] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+          >
+            <Zap className="w-3 h-3 text-[#D8C39E]" /> Buy Now
+          </button>
         </div>
       </Link>
 
