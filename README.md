@@ -1,102 +1,276 @@
-# Select Dresses — Full-Stack E-Commerce
 
-Select Dresses is a luxury women's and kidswear storefront with a React/Vite frontend and an Express/Mongoose API. The UI uses ivory, alabaster, sand, champagne-gold, and obsidian styling; the backend includes catalog, authentication, cart, wishlist, checkout, orders, coupons, Razorpay, notifications, and admin analytics.
+# 👗 Select Dresses – Premium Fashion E-Commerce Store
 
-## Requirements
+<p align="center">
+  <strong>Your Style, Your Choice, Your Fashion Destination.</strong>
+</p>
 
-- Node.js 20 or newer and npm.
-- MongoDB Atlas, SMTP, Cloudinary, and Razorpay credentials only for the corresponding live integrations. Do not commit credentials.
+<p align="center">
+  A modern, responsive and full-stack e-commerce platform for women's fashion and kids' clothing.
+</p>
 
-## Local setup
+<p align="center">
+  <img src="https://img.shields.io/badge/Project-E--Commerce-purple" />
+  <img src="https://img.shields.io/badge/Frontend-React-blue" />
+  <img src="https://img.shields.io/badge/Backend-Node.js-green" />
+  <img src="https://img.shields.io/badge/Status-In%20Development-orange" />
+</p>
 
-1. Install frontend dependencies:
+---
 
-   ```powershell
-   npm ci --prefix client
-   ```
+## 📌 About the Project
 
-2. Copy `client/.env.example` to `client/.env`. The defaults use the local API at `http://localhost:5000/api`.
-3. Copy `server/.env.example` to `server/.env`; set a random `JWT_SECRET` of at least 32 characters and the `MONGODB_URI` when ready to run the API. `MONGO_URI` is also accepted for existing local setups.
-4. Install backend dependencies and start the API:
+**Select Dresses** is a premium fashion e-commerce website designed to provide customers with a smooth, secure and convenient online shopping experience.
 
-   ```powershell
-   npm ci --prefix server
-   npm run dev --prefix server
-   ```
+The platform focuses on women's Western wear, ethnic wear and kids' clothing, combining modern UI/UX design with powerful e-commerce functionality.
 
-   The API starts only after MongoDB connects. Its readiness endpoint is `http://localhost:5000/api/health`.
-5. In another terminal, start Vite:
+The project aims to deliver a professional online shopping experience with product browsing, user authentication, shopping cart, secure payments, order management and administrative controls.
 
-   ```powershell
-   npm run dev --prefix client
-   ```
+## ✨ Key Features
 
-6. To seed products and the initial admin account, configure `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, and a strong `ADMIN_PASSWORD` in `server/.env`, then run `npm run seed --prefix server`.
+### 🛍️ Customer Features
 
-When `VITE_API_BASE_URL` is unset, the frontend intentionally uses browser-based Demo Mode. Demo data and passwords are for previews only; they are not a production persistence or authentication mechanism.
+- Modern and responsive homepage.
+- Premium fashion product collections.
+- Product browsing and product details.
+- Product search and filtering.
+- Shopping cart management.
+- User registration and login.
+- Secure JWT-based authentication.
+- Checkout and order placement.
+- Razorpay payment integration.
+- Order management and tracking.
+- Newsletter subscription.
+- Email notifications.
+- Contact and customer inquiry functionality.
+- Responsive mobile-friendly interface.
 
-The frontend lives under `client/`; the API and its independently managed dependencies live under `server/`.
+### 👨‍💼 Admin Features
 
-## Environment configuration
+- Admin authentication.
+- Product management.
+- Order management.
+- Customer management.
+- Inventory management.
+- Dashboard and business overview.
+
+*Admin features should be enabled only where implemented and verified.*
+
+## 🛠️ Technology Stack
 
 ### Frontend
 
-Set these at Vite build time:
-
-- `VITE_API_BASE_URL`: full API base URL ending in `/api`; use HTTPS in production.
-- `VITE_RAZORPAY_KEY_ID`: public Razorpay Key ID only. Secret keys must remain in the backend environment.
+- React.js
+- JavaScript
+- HTML5
+- CSS3
+- Vite
+- Responsive UI/UX
 
 ### Backend
 
-Copy `server/.env.example` to `server/.env` and configure only the integrations being used:
+- Node.js
+- Express.js
+- REST API
+- JWT Authentication
+- bcrypt Password Hashing
 
-- `MONGODB_URI`: MongoDB connection string (Atlas can be configured later).
-- `CLIENT_ORIGIN`: exact allowed storefront origin(s), comma-separated. Production origins must use HTTPS.
-- `JWT_SECRET` and `JWT_EXPIRES_IN`: JWT signing configuration; use a random secret of at least 32 characters.
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`: SMTP and notification delivery.
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: payment and webhook verification.
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: image storage.
-- `TRUST_PROXY`: number of trusted reverse-proxy hops (default `0`). Set only to match the deployment topology.
-- `PORT`, `NODE_ENV`, and the `ADMIN_*` values for server/seed configuration.
+### Database
 
-Place real values in the hosting provider's secret/environment-variable manager. Do not place private values in frontend variables, source files, images, or this repository. Razorpay production keys and live email sending must be enabled only at an approved launch.
+- MongoDB
+- MongoDB Atlas (planned configuration)
 
-## Tests and checks
+### Payment & Communication
 
-```powershell
-npm --prefix client test
-npm run build --prefix client
-npm audit --prefix client
-npm --prefix server test
-npm --prefix server audit
+- Razorpay Payment Gateway
+- SMTP Email Integration
+- Newsletter Subscription
+
+### Development Tools
+
+- Visual Studio Code
+- Git & GitHub
+- npm
+- Postman
+
+## 📂 Project Structure
+
+```text
+E-Commerce-Store/
+│
+├── client/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   └── package.json
+│
+├── server/
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── utils/
+│   ├── .env.example
+│   ├── package.json
+│   └── server.js
+│
+├── .gitignore
+└── README.md
 ```
 
-`npm --prefix client test` delegates to the backend unit/security suite using Node's built-in test runner. Backend syntax can be checked with:
+*Folder structure is illustrative; refer to the actual repository for exact paths.*
 
-```powershell
-Get-ChildItem server -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
+## ⚙️ Installation & Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
 ```
 
-Full checkout, order, notification-delivery, and admin API integration tests require a test MongoDB database. SMTP and Razorpay flows require their respective test credentials and webhook configuration; do not use live payment credentials for routine development.
+### 2. Navigate to Project
 
-## Production and deployment preparation
+```bash
+cd E-Commerce-Store
+```
 
-Deploy the static frontend and Node API as separate services or containers:
+### 3. Install Frontend Dependencies
 
-1. Build the frontend with the production `VITE_API_BASE_URL` and approved public Razorpay Key ID using `npm run build --prefix client`. Serve the generated `client/dist/` directory from an HTTPS-enabled static host with SPA fallback to `client/index.html`.
-2. Run the backend with `NODE_ENV=production`, a production `CLIENT_ORIGIN` allowlist using HTTPS, `MONGODB_URI`, and secrets injected by the host. The server rejects missing/invalid production CORS origins.
-3. Terminate TLS at the hosting platform or trusted reverse proxy. Helmet applies security headers, including HSTS; configure `TRUST_PROXY` to the actual trusted hop count only.
-4. Configure the Razorpay webhook URL as `https://<api-host>/api/payments/webhook` and the matching webhook secret in the backend environment. Keep test keys until live launch approval.
-5. Monitor `/api/health`; it returns `503` until the database is connected. Keep SMTP, Atlas, Cloudinary, and Razorpay secrets out of build arguments and frontend artifacts.
+```bash
+cd client
+npm install
+```
 
-Authentication currently uses signed Bearer JWTs stored by the frontend; this application does not use authentication cookies, so cookie attributes are not applicable. The API rate limiter uses in-process memory storage; configure a shared store before running multiple API instances so limits are consistent across replicas.
+### 4. Install Backend Dependencies
 
-## Role-based access
+Open another terminal:
 
-Public registration always creates a customer account, and profile updates cannot change account roles. Create the initial administrator through the backend seed process. Admin navigation and the `/admin` route require a role returned by the authenticated backend; admin APIs independently enforce authorization and return `403` for authenticated customers. Demo Mode does not provide administrator accounts or dashboard access.
+```bash
+cd server
+npm install
+```
 
-Deployment is not performed by this project setup. Live Atlas, SMTP, Cloudinary, and Razorpay credentials and their end-to-end flows remain environment-specific launch checks.
+### 5. Configure Environment Variables
 
-## Product imagery
+Create a `.env` file inside the server directory using `.env.example`.
 
-Replace local showcase imagery under `client/public/images/hero/`, `client/public/images/women/`, and `client/public/images/kids/`. Update the image registry in `client/src/config/media.js` when changing filenames. Product cards and below-the-fold imagery use browser lazy loading.
+Add your actual configuration values.
+
+```env
+PORT=5000
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_jwt_secret
+
+RAZORPAY_KEY_ID=your_razorpay_key
+RAZORPAY_KEY_SECRET=your_razorpay_secret
+
+SMTP_HOST=your_smtp_host
+SMTP_PORT=587
+SMTP_USER=your_email
+SMTP_PASS=your_email_password
+```
+
+**Important:** Never upload your actual `.env` file, passwords, API secrets or database credentials to GitHub.
+
+### 6. Start the Backend
+
+```bash
+cd server
+npm run dev
+```
+
+### 7. Start the Frontend
+
+```bash
+cd client
+npm run dev
+```
+
+Open the local URL displayed by Vite in your browser.
+
+*Use the actual scripts listed in each package.json. The database and external services must be configured before their dependent features can work.*
+
+## 💳 Payment Integration
+
+The project includes Razorpay SDK integration for online payment processing.
+
+Payment functionality is designed to support:
+
+- Payment order creation.
+- Secure payment checkout.
+- Payment verification.
+- Webhook handling.
+
+Use Razorpay test credentials during development.
+
+## 🔐 Security
+
+Security measures include:
+
+- JWT-based authentication.
+- Password hashing with bcrypt.
+- Environment-based secret management.
+- Protected API routes.
+- Server-side payment verification.
+- Input validation and error handling.
+
+## 📧 Email & Newsletter
+
+Communication functionality includes:
+
+- Customer email notifications.
+- Order-related notifications.
+- Password reset email functionality.
+- Newsletter subscription.
+- Contact inquiry handling.
+
+SMTP credentials must be configured before email delivery can work.
+
+## 📸 Screenshots
+
+Add your actual project screenshots here.
+
+| Homepage | Product Collection |
+|---|---|
+| Add homepage screenshot | Add product screenshot |
+
+| Shopping Cart | Checkout |
+|---|---|
+| Add cart screenshot | Add checkout screenshot |
+
+## 🚀 Future Enhancements
+
+- Complete MongoDB Atlas configuration.
+- Advanced product recommendations.
+- Wishlist functionality.
+- Advanced analytics dashboard.
+- Enhanced order tracking.
+- Customer reviews and ratings.
+- Additional payment options.
+- Production deployment.
+- Performance optimization.
+
+## 👩‍💻 Author
+
+**Krupa Makwana**
+
+Project: Select Dresses – E-Commerce Store
+
+## 📄 License
+
+This project is developed for educational and portfolio purposes.
+
+---
+
+<p align="center">
+  <strong>SELECT DRESSES</strong><br/>
+  Your Fashion. Your Identity. Your Style.
+</p>
