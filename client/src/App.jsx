@@ -26,6 +26,7 @@ const MyOrdersPage = lazy(() => import('./pages/MyOrdersPage'))
 const OrderDetailsPage = lazy(() => import('./pages/OrderDetailsPage'))
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
 const PrivateListPage = lazy(() => import('./pages/PrivateListPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
@@ -78,6 +79,7 @@ function AppShell() {
             <Route path="/orders" element={<MyOrdersPage />} />
             <Route path="/orders/:id" element={<OrderDetailsPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/private-list" element={<PrivateListPage />} />
             <Route path="/admin" element={<RequireAdmin><AdminDashboardPage /></RequireAdmin>} />
             <Route path="*" element={<NotFoundPage />} />

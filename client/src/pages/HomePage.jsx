@@ -13,7 +13,7 @@ const MARQUEE_ITEMS = [
 ]
 
 export default function HomePage() {
-  const { products } = useStore()
+  const { products, productsLoading, productsError, loadProducts } = useStore()
 
   const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 4)
   const womenBestSellers = products.filter((p) => p.collection === 'women').slice(0, 4)
@@ -101,6 +101,19 @@ export default function HomePage() {
           ))}
         </div>
       </div>
+
+      {productsError ? (
+        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 py-5 text-center text-sm text-rose-700">
+          {productsError}{' '}
+          <button onClick={() => loadProducts().catch(() => {})} className="underline underline-offset-4">
+            Try again
+          </button>
+        </div>
+      ) : !productsLoading && products.length === 0 ? (
+        <p className="max-w-[1440px] mx-auto px-6 lg:px-10 py-5 text-center text-sm text-[#756F66]">
+          Our collection is being prepared. Please check back soon.
+        </p>
+      ) : null}
 
       {/* ============ 3. NEW ARRIVALS ============ */}
       <section className="max-w-[1440px] mx-auto px-6 lg:px-10 py-20 lg:py-24">

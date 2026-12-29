@@ -14,10 +14,10 @@ export default function BrandLogo({ variant = 'dark', size = 'md', asLink = true
   const inner = (
     <span className="inline-flex flex-col items-start leading-none select-none group">
       <span className={`font-serif font-medium uppercase ${sizing} ${textColor} transition-colors`}>
-        Select <span className="font-light italic tracking-[0.14em] lowercase">dresses</span>
+        Select <span className="font-light italic tracking-[0.14em] ">Dresses</span>
       </span>
       <span className={`text-[9px] uppercase tracking-[0.38em] mt-1 ${subColor} font-sans font-medium`}>
-        Atelier · Est. 2020
+                   Est. 2000
       </span>
     </span>
   )

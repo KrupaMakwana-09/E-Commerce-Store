@@ -9,6 +9,7 @@ import {
   getAllUsers,
   forgotPassword,
   resetPassword,
+  createAdmin,
 } from '../controllers/authController.js'
 import { protect, requireAdmin } from '../middleware/authMiddleware.js'
 
@@ -30,5 +31,6 @@ router.post('/logout', protect, logout)
 
 // Admin-only routes
 router.get('/users', protect, requireAdmin, getAllUsers)
+router.post('/admins', protect, requireAdmin, createAdmin)
 
 export default router

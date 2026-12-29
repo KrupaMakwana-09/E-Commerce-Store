@@ -63,9 +63,12 @@ const PIE_COLORS = ['#121211', '#BFA065', '#D6C8B6']
 export default function AdminDashboardPage() {
   const {
     products,
+    productsLoading,
+    productsError,
     orders,
     customers,
     coupons,
+    couponsError,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -89,6 +92,9 @@ export default function AdminDashboardPage() {
   const [orderSearch, setOrderSearch] = useState('')
   const [orderStatusFilter, setOrderStatusFilter] = useState('')
   const [liveOrders, setLiveOrders] = useState(null)
+  const [liveOrdersError, setLiveOrdersError] = useState('')
+  const [liveCustomers, setLiveCustomers] = useState([])
+  const [liveCustomersError, setLiveCustomersError] = useState('')
 
   useEffect(() => {
     if (IS_DEMO_MODE) return
@@ -132,14 +138,53 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     if (IS_DEMO_MODE || tab !== 'orders') return
+    let cancelled = false
+    setLiveOrdersError('')
     api.orders
       .getAdminAll({ search: orderSearch, status: orderStatusFilter })
-      .then((res) => setLiveOrders(res.orders || []))
-      .catch(() => {})
+      .then((res) => {
+        if (!cancelled) setLiveOrders(res.orders || [])
+      })
+      .catch((error) => {
+        if (!cancelled) setLiveOrdersError(error.message || 'Could not load orders.')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [tab, orderSearch, orderStatusFilter])
 
+  useEffect(() => {
+    if (IS_DEMO_MODE || tab !== 'customers') return
+    let cancelled = false
+    setLiveCustomersError('')
+    api.auth
+      .getUsers()
+      .then((response) => {
+        if (cancelled) return
+        setLiveCustomers((response.users || [])
+          .filter((user) => user.role === 'user')
+          .map((user) => {
+            return {
+              id: String(user._id || user.id),
+              fullName: user.fullName,
+              email: user.email,
+              phone: user.phone,
+              ordersCount: user.ordersCount || 0,
+              totalSpent: user.totalSpent || 0,
+              joinedAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—',
+            }
+          }))
+      })
+      .catch((error) => {
+        if (!cancelled) setLiveCustomersError(error.message || 'Could not load customers.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [tab])
+
   const displayedOrders = useMemo(() => {
-    if (!IS_DEMO_MODE && liveOrders) return liveOrders
+    if (!IS_DEMO_MODE) return liveOrders || []
     return orders.filter((o) => {
       const idMatch =
         !orderSearch ||
@@ -148,11 +193,13 @@ export default function AdminDashboardPage() {
       return idMatch && stMatch
     })
   }, [orders, liveOrders, orderSearch, orderStatusFilter])
+  const displayedCustomers = IS_DEMO_MODE ? customers : liveCustomers
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [productModalOpen, setProductModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState(null)
   const [form, setForm] = useState({
     name: '',
+    sku: '',
     collection: 'women',
     category: 'western',
     subCategory: 'Dresses',
@@ -193,6 +240,7 @@ export default function AdminDashboardPage() {
     setFilePreviews([])
     setForm({
       name: '',
+      sku: '',
       collection: 'women',
       category: 'western',
       subCategory: 'Dresses',
@@ -214,6 +262,7 @@ export default function AdminDashboardPage() {
     setFilePreviews([])
     setForm({
       name: product.name,
+      sku: product.sku || '',
       collection: product.collection,
       category: product.category,
       subCategory: product.subCategory,
@@ -297,37 +346,53 @@ export default function AdminDashboardPage() {
     })
   }
 
-  const handleSaveProduct = (e) => {
+  const handleSaveProduct = async (e) => {
     e.preventDefault()
     const payload = {
       ...form,
       price: Number(form.price),
-      originalPrice: Number(form.originalPrice),
+      originalPrice: form.originalPrice === '' ? undefined : Number(form.originalPrice),
       stock: Number(form.stock),
       images: form.gallery?.length ? form.gallery : [form.image].filter(Boolean),
       isNewArrival: true,
       isOffer: Number(form.originalPrice) > Number(form.price),
     }
-    if (editingProduct) {
-      updateProduct(editingProduct.id, payload)
-      showToast(`Updated "${payload.name}" (demo store).`)
-    } else {
-      addProduct(payload)
-      showToast(`Added "${payload.name}" to catalog (demo store).`)
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, payload)
+        showToast(`Updated "${payload.name}".`)
+      } else {
+        await addProduct(payload)
+        showToast(`Added "${payload.name}" to catalog.`)
+      }
+      setProductModalOpen(false)
+    } catch (error) {
+      showToast(error.message || 'Could not save product.', 'error')
     }
-    setProductModalOpen(false)
   }
 
-  const handleAddCoupon = (e) => {
+  const handleAddCoupon = async (e) => {
     e.preventDefault()
     if (!couponForm.code.trim()) return
-    addCoupon({
-      ...couponForm,
-      discountPercent: Number(couponForm.discountPercent),
-      minOrder: Number(couponForm.minOrder),
-    })
-    setCouponForm({ code: '', discountPercent: 10, minOrder: 2500, description: '' })
-    showToast(`Coupon ${couponForm.code.toUpperCase()} added (demo).`)
+    try {
+      await addCoupon({
+        ...couponForm,
+        discountPercent: Number(couponForm.discountPercent),
+        minOrder: Number(couponForm.minOrder),
+      })
+      setCouponForm({ code: '', discountPercent: 10, minOrder: 2500, description: '' })
+      showToast(`Coupon ${couponForm.code.toUpperCase()} added.`)
+    } catch (error) {
+      showToast(error.message || 'Could not create coupon.', 'error')
+    }
+  }
+
+  const handleToggleCoupon = async (coupon) => {
+    try {
+      await toggleCoupon(coupon.code)
+    } catch (error) {
+      showToast(error.message || 'Could not update coupon.', 'error')
+    }
   }
 
   return (
@@ -685,6 +750,9 @@ export default function AdminDashboardPage() {
           {/* ============ ORDERS ============ */}
           {tab === 'orders' && (
             <div className="bg-[#FAF8F5] border border-[#E4DDD2] overflow-hidden">
+              {liveOrdersError && !IS_DEMO_MODE && (
+                <p className="px-6 py-4 text-sm text-rose-700">{liveOrdersError}</p>
+              )}
               <div className="p-4 border-b border-[#E4DDD2] flex flex-col sm:flex-row gap-3">
                 <input
                   type="text"
@@ -778,6 +846,7 @@ export default function AdminDashboardPage() {
           {/* ============ PRODUCTS CRUD ============ */}
           {tab === 'products' && (
             <div className="bg-[#FAF8F5] border border-[#E4DDD2] overflow-hidden">
+              {productsError && <p className="px-6 py-4 text-sm text-rose-700">{productsError}</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F3EFE9] text-[10px] uppercase tracking-[0.2em] text-[#756F66]">
@@ -790,13 +859,21 @@ export default function AdminDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4DDD2]">
+                    {productsLoading && (
+                      <tr><td colSpan={5} className="px-6 py-6 text-center text-[#756F66]">Loading products…</td></tr>
+                    )}
+                    {!productsLoading && !productsError && products.length === 0 && (
+                      <tr><td colSpan={5} className="px-6 py-6 text-center text-[#756F66]">No products in the catalog.</td></tr>
+                    )}
                     {products.map((p) => (
                       <tr key={p.id} className="hover:bg-[#F7F4EF]">
                         <td className="px-6 py-3 flex items-center gap-3">
                           <img src={p.image} alt={p.name} className="w-11 h-14 object-cover object-top bg-[#EFEAE2]" />
                           <div>
                             <p className="font-serif text-base text-[#121211]">{p.name}</p>
-                            <p className="text-[10px] text-[#756F66]">{p.sku}</p>
+                            <p className="text-[10px] text-[#756F66]">
+                              {p.sku}{p.isActive === false ? ' · Archived' : ''}
+                            </p>
                           </div>
                         </td>
                         <td className="px-6 py-3 capitalize text-[#5B554C]">
@@ -817,14 +894,23 @@ export default function AdminDashboardPage() {
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => {
-                              deleteProduct(p.id)
-                              showToast(`Removed "${p.name}".`, 'info')
+                            onClick={async () => {
+                              try {
+                                if (p.isActive === false) {
+                                  await updateProduct(p.id, { isActive: true })
+                                  showToast(`Restored "${p.name}".`)
+                                } else {
+                                  await deleteProduct(p.id)
+                                  showToast(`Archived "${p.name}".`, 'info')
+                                }
+                              } catch (error) {
+                                showToast(error.message || 'Could not update product.', 'error')
+                              }
                             }}
                             className="p-2 border border-[#D8CFC1] hover:border-rose-600 hover:text-rose-700 cursor-pointer"
-                            aria-label="Delete product"
+                            aria-label={p.isActive === false ? 'Restore product' : 'Archive product'}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            {p.isActive === false ? '↺' : <Trash2 className="w-3.5 h-3.5" />}
                           </button>
                         </td>
                       </tr>
@@ -881,6 +967,9 @@ export default function AdminDashboardPage() {
           {/* ============ CUSTOMERS ============ */}
           {tab === 'customers' && (
             <div className="bg-[#FAF8F5] border border-[#E4DDD2] overflow-hidden">
+              {liveCustomersError && !IS_DEMO_MODE && (
+                <p className="px-6 py-4 text-sm text-rose-700">{liveCustomersError}</p>
+              )}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F3EFE9] text-[10px] uppercase tracking-[0.2em] text-[#756F66]">
@@ -893,7 +982,7 @@ export default function AdminDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4DDD2]">
-                    {customers.map((c) => (
+                    {displayedCustomers.map((c) => (
                       <tr key={c.id} className="hover:bg-[#F7F4EF]">
                         <td className="px-6 py-4 font-serif text-base">{c.fullName}</td>
                         <td className="px-6 py-4">
@@ -915,6 +1004,7 @@ export default function AdminDashboardPage() {
           {tab === 'offers' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7 space-y-4">
+                {couponsError && <p className="text-sm text-rose-700">{couponsError}</p>}
                 {coupons.map((c) => (
                   <div
                     key={c.code}
@@ -928,7 +1018,7 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => toggleCoupon(c.code)}
+                      onClick={() => handleToggleCoupon(c)}
                       className={`px-4 py-2 text-[10px] uppercase tracking-[0.2em] border cursor-pointer ${
                         c.active
                           ? 'bg-[#121211] text-[#D8C39E] border-[#121211]'
@@ -1012,6 +1102,10 @@ export default function AdminDashboardPage() {
             <div>
               <label className="text-[10px] uppercase tracking-[0.18em] text-[#756F66]">Name *</label>
               <input required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="w-full mt-1 px-3.5 py-2.5 text-sm border border-[#CFC6B7] outline-none" />
+            </div>
+            <div>
+              <label className="text-[10px] uppercase tracking-[0.18em] text-[#756F66]">SKU *</label>
+              <input required value={form.sku} onChange={(e) => setForm((p) => ({ ...p, sku: e.target.value }))} className="w-full mt-1 px-3.5 py-2.5 text-sm border border-[#CFC6B7] outline-none" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

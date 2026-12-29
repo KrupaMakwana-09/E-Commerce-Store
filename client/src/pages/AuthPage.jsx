@@ -1,17 +1,23 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Info, Lock } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { MEDIA } from '../config/media'
 
 export default function AuthPage({ mode = 'login' }) {
   const isSignup = mode === 'signup'
-  const { login, signup, isDemoMode } = useAuth()
+  const { login, signup, forgotPassword, resetPassword } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const resetToken = searchParams.get('resetToken') || ''
 
   const [showPassword, setShowPassword] = useState(false)
+  const [forgotMode, setForgotMode] = useState(false)
+  const [resetPasswordValue, setResetPasswordValue] = useState('')
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('')
+  const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     fullName: '',
@@ -22,13 +28,79 @@ export default function AuthPage({ mode = 'login' }) {
   })
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    setForm({
+      fullName: '',
+      email: '',
+      phone: '',
+      password: '',
+      confirmPassword: '',
+    })
+    setError('')
+    setShowPassword(false)
+  }, [mode])
+
   const update = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setNotice('')
+
+    if (resetToken) {
+      if (resetPasswordValue.length < 6) {
+        setError('Password must be at least 6 characters.')
+        return
+      }
+      if (resetPasswordValue !== resetConfirmPassword) {
+        setError('Passwords do not match.')
+        return
+      }
+      setSubmitting(true)
+      const res = await resetPassword({
+        token: resetToken,
+        newPassword: resetPasswordValue,
+      })
+      setSubmitting(false)
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      showToast(res.message)
+      setSearchParams({}, { replace: true })
+      navigate('/login')
+      return
+    }
+
+    if (forgotMode) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+        setError('Please enter a valid email address.')
+        return
+      }
+      setSubmitting(true)
+      const res = await forgotPassword(form.email)
+      setSubmitting(false)
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      setNotice(res.message)
+      return
+    }
 
     if (isSignup) {
+      if (form.fullName.trim().length < 2) {
+        setError('Full name must be at least 2 characters.')
+        return
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+        setError('Please enter a valid email address.')
+        return
+      }
+      if (form.phone.replace(/\D/g, '').length < 7 || form.phone.replace(/\D/g, '').length > 15) {
+        setError('Please enter a valid phone number.')
+        return
+      }
       if (form.password.length < 6) {
         setError('Password must be at least 6 characters.')
         return
@@ -91,102 +163,118 @@ export default function AuthPage({ mode = 'login' }) {
               {isSignup ? 'Create Account' : 'Client Sign In'}
             </p>
             <h1 className="font-serif text-4xl sm:text-5xl font-light text-[#121211] mt-2">
-              {isSignup ? 'Sign Up' : 'Sign In'}
+              {resetToken ? 'Reset Password' : forgotMode ? 'Forgot Password' : isSignup ? 'Sign Up' : 'Sign In'}
             </h1>
           </div>
-
-          {isDemoMode ? (
-            <div className="p-3.5 bg-[#F4EDE0] border border-[#BFA065]/40 flex gap-2.5 text-[11px] text-[#4F4A43]">
-              <Info className="w-4 h-4 text-[#9A7C45] shrink-0 mt-0.5" />
-              <p>
-                <strong>Demo Auth Mode:</strong> Set <code className="text-[#121211]">VITE_API_BASE_URL</code> in{' '}
-                <code className="text-[#121211]">.env</code> to connect to the live Express + JWT + MongoDB API.
-              </p>
-            </div>
-          ) : (
-            <div className="p-3.5 bg-[#F4EDE0] border border-[#BFA065]/40 flex gap-2.5 text-[11px] text-[#4F4A43]">
-              <Lock className="w-4 h-4 text-[#9A7C45] shrink-0 mt-0.5" />
-              <p>
-                <strong>Secured with JWT:</strong> Passwords are hashed with bcrypt and sessions
-                are protected via signed tokens on the server.
-              </p>
-            </div>
-          )}
 
           {error && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 text-xs text-rose-800">
               {error}
             </div>
           )}
+          {notice && (
+            <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+              {notice}
+            </div>
+          )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isSignup && (
+          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+            {resetToken ? (
               <>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Full Name</label>
-                  <input required value={form.fullName} onChange={update('fullName')} placeholder="Priya Nair" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">New Password</label>
+                  <input
+                    required
+                    type="password"
+                    autoComplete="new-password"
+                    value={resetPasswordValue}
+                    onChange={(e) => setResetPasswordValue(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Phone Number</label>
-                  <input required type="tel" value={form.phone} onChange={update('phone')} placeholder="+91 98201 44512" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Confirm New Password</label>
+                  <input
+                    required
+                    type="password"
+                    autoComplete="new-password"
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none"
+                  />
                 </div>
+                <button type="submit" disabled={submitting} className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2 disabled:opacity-60">
+                  {submitting ? 'Resetting Password...' : 'Reset Password'}
+                </button>
+              </>
+            ) : forgotMode ? (
+              <>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Email Address</label>
+                  <input
+                    required
+                    name="forgotEmail"
+                    type="email"
+                    value={form.email}
+                    onChange={update('email')}
+                    placeholder="you@example.com"
+                    className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none"
+                  />
+                </div>
+                <button type="submit" disabled={submitting} className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2 disabled:opacity-60">
+                  {submitting ? 'Sending...' : 'Send Reset Link'}
+                </button>
+                <button type="button" onClick={() => { setForgotMode(false); setError(''); setNotice('') }} className="w-full text-xs text-[#756F66] underline underline-offset-4">
+                  Back to Sign In
+                </button>
+              </>
+            ) : (
+              <>
+                {isSignup && (
+                  <>
+                    <div>
+                      <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Full Name</label>
+                      <input required name="signupFullName" autoComplete="off" value={form.fullName} onChange={update('fullName')} placeholder="Priya Nair" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Phone Number</label>
+                      <input required name="signupPhone" type="tel" autoComplete="off" value={form.phone} onChange={update('phone')} placeholder="+91 98201 44512" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                    </div>
+                  </>
+                )}
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Email Address</label>
+                  <input required name={isSignup ? 'signupEmail' : 'loginAccount'} type="email" autoComplete="off" data-lpignore="true" data-1p-ignore="true" value={form.email} onChange={update('email')} placeholder="you@example.com" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Password</label>
+                  <div className="relative">
+                    <input required name={isSignup ? 'signupPassword' : 'loginSecret'} type={showPassword ? 'text' : 'password'} autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" value={form.password} onChange={update('password')} placeholder="••••••••" className="w-full px-4 py-3 pr-11 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                    <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#756F66] hover:text-[#121211] cursor-pointer" aria-label="Toggle password visibility">
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                {isSignup && (
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Confirm Password</label>
+                    <input required name="signupConfirmPassword" type="password" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" value={form.confirmPassword} onChange={update('confirmPassword')} placeholder="••••••••" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
+                  </div>
+                )}
+                {!isSignup && (
+                  <button type="button" onClick={() => { setForgotMode(true); setError(''); setNotice('') }} className="w-full text-right text-xs text-[#756F66] underline underline-offset-4">
+                    Forgot password?
+                  </button>
+                )}
+                <button type="submit" disabled={submitting} className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                  {submitting
+                    ? isSignup ? 'Creating Account...' : 'Signing In...'
+                    : isSignup ? 'Create Account' : 'Sign In'}
+                </button>
               </>
             )}
-
-            <div>
-              <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Email Address</label>
-              <input required type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none" />
-            </div>
-
-            <div>
-              <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Password</label>
-              <div className="relative">
-                <input
-                  required
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={update('password')}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3 pr-11 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#756F66] hover:text-[#121211] cursor-pointer"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {isSignup && (
-              <div>
-                <label className="block text-[10px] uppercase tracking-[0.2em] text-[#756F66] mb-1.5">Confirm Password</label>
-                <input
-                  required
-                  type="password"
-                  value={form.confirmPassword}
-                  onChange={update('confirmPassword')}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3 text-sm bg-transparent border border-[#CFC6B7] focus:border-[#121211] outline-none"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-luxury w-full py-4 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.24em] cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {submitting
-                ? isSignup
-                  ? 'Creating Account...'
-                  : 'Signing In...'
-                : isSignup
-                ? 'Create Account'
-                : 'Sign In'}
-            </button>
           </form>
 
           <p className="text-xs text-center text-[#756F66]">

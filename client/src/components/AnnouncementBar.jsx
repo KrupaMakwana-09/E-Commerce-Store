@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { IS_DEMO_MODE } from '../services/api'
 
 export default function AnnouncementBar() {
   return (
@@ -13,9 +14,11 @@ export default function AnnouncementBar() {
             Winter Atelier Edit — Up to 25% Off · Code <span className="text-[#D8C39E] font-semibold">SELECT10</span>
           </Link>
         </div>
-        <span className="hidden lg:inline-flex items-center gap-1.5 text-[#FAF8F5]/70">
-          Frontend Preview · Demo Mode
-        </span>
+        {IS_DEMO_MODE && (
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[#FAF8F5]/70">
+            Frontend Preview · Demo Mode
+          </span>
+        )}
       </div>
     </div>
   )

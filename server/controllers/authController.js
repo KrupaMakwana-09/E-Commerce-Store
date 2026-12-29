@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import User from '../models/User.js'
+import Order from '../models/Order.js'
 import { signToken } from '../utils/jwt.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
 import { notifyNewCustomer } from '../services/notificationService.js'
@@ -29,6 +30,7 @@ export const register = asyncHandler(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase()
   const phone = String(req.body.phone || '').trim()
   const password = String(req.body.password || '')
+  const confirmPassword = req.body.confirmPassword
 
   if (!fullName || !email || !phone || !password) {
     return res.status(400).json({
@@ -68,6 +70,18 @@ export const register = asyncHandler(async (req, res) => {
     return res.status(400).json({
       success: false,
       message: `Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`,
+    })
+  }
+  if (typeof confirmPassword !== 'string' || !confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please confirm your password.',
+    })
+  }
+  if (password !== confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Passwords do not match.',
     })
   }
 
@@ -294,11 +308,105 @@ export const logout = asyncHandler(async (req, res) => {
  * Returns all registered users without sensitive fields.
  */
 export const getAllUsers = asyncHandler(async (_req, res) => {
-  const users = await User.find().sort({ createdAt: -1 })
+  const [users, orderStats] = await Promise.all([
+    User.find().sort({ createdAt: -1 }),
+    Order.aggregate([
+      { $match: { status: { $ne: 'Cancelled' }, paymentStatus: 'Paid' } },
+      {
+        $group: {
+          _id: '$user',
+          ordersCount: { $sum: 1 },
+          totalSpent: { $sum: '$total' },
+        },
+      },
+    ]),
+  ])
+  const statsByUser = new Map(
+    orderStats.map((stats) => [String(stats._id), {
+      ordersCount: stats.ordersCount,
+      totalSpent: stats.totalSpent,
+    }])
+  )
   return res.status(200).json({
     success: true,
     count: users.length,
-    users: users.map((u) => u.toSafeJSON()),
+    users: users.map((user) => ({
+      ...user.toSafeJSON(),
+      ...(statsByUser.get(user._id.toString()) || { ordersCount: 0, totalSpent: 0 }),
+    })),
+  })
+})
+
+/**
+ * POST /api/auth/admins (Protected + Existing Admin only)
+ * Creates an administrator account. The role is forced on the server and
+ * this route is never available to public registration.
+ */
+export const createAdmin = asyncHandler(async (req, res) => {
+  const fullName = String(req.body.fullName ?? req.body.name ?? '').trim()
+  const email = String(req.body.email || '').trim().toLowerCase()
+  const phone = String(req.body.phone || '').trim()
+  const password = String(req.body.password || '')
+
+  if (!fullName || !email || !phone || !password) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name, email, phone, and password are all required.',
+    })
+  }
+  if (fullName.length < 2) {
+    return res.status(400).json({
+      success: false,
+      message: 'Full name must be at least 2 characters.',
+    })
+  }
+  if (!EMAIL_REGEX.test(email)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide a valid email address.',
+    })
+  }
+  if (!isValidPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide a valid phone number (7–15 digits).',
+    })
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({
+      success: false,
+      message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+    })
+  }
+  if (exceedsBcryptPasswordLimit(password)) {
+    return res.status(400).json({
+      success: false,
+      message: `Password must not exceed ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`,
+    })
+  }
+
+  const existing = await User.findOne({ email }).lean()
+  if (existing) {
+    return res.status(409).json({
+      success: false,
+      message: 'An account with this email already exists.',
+    })
+  }
+
+  const admin = new User({
+    fullName,
+    email,
+    phone,
+    role: 'admin',
+    tokenVersion: 0,
+  })
+  await admin.setPassword(password)
+  await admin.save()
+
+  return res.status(201).json({
+    success: true,
+    message: 'Administrator account created successfully.',
+    user: admin.toSafeJSON(),
   })
 })
 

@@ -25,7 +25,7 @@ import SizeGuideModal from '../components/SizeGuideModal'
 export default function ProductDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { products, getProductById } = useStore()
+  const { products, productsLoading, productsError, loadProducts, getProductById } = useStore()
   const { addItem, openDrawer } = useCart()
   const { isWishlisted, toggleWishlist } = useWishlist()
   const { showToast } = useToast()
@@ -50,10 +50,29 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-28 text-center">
-        <h1 className="font-serif text-4xl text-[#121211]">Piece not found</h1>
-        <p className="text-sm text-[#756F66] mt-3">
-          This piece may have been archived or moved from the collection.
-        </p>
+        <h1 className="font-serif text-4xl text-[#121211]">
+          {productsLoading
+            ? 'Loading the collection…'
+            : productsError
+              ? 'The collection could not be loaded'
+              : 'Piece not found'}
+        </h1>
+        {!productsLoading && !productsError && (
+          <p className="text-sm text-[#756F66] mt-3">
+            This piece may have been archived or moved from the collection.
+          </p>
+        )}
+        {productsError && (
+          <div className="mt-3 text-sm text-[#756F66]">
+            <p>{productsError}</p>
+            <button
+              onClick={() => loadProducts().catch(() => {})}
+              className="mt-3 underline underline-offset-4"
+            >
+              Try again
+            </button>
+          </div>
+        )}
         <Link
           to="/women"
           className="inline-flex items-center gap-2 mt-8 px-8 py-3.5 bg-[#121211] text-[#FAF8F5] text-[11px] uppercase tracking-[0.22em]"

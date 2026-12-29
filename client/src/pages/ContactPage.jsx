@@ -97,8 +97,8 @@ export default function ContactPage() {
             </p>
           </div>
           <div className="space-y-5 text-sm text-[#5B554C]">
-            <p className="flex items-start gap-3"><Mail className="mt-0.5 h-4 w-4 text-[#9A7C45]" /> concierge@selectdresses.com</p>
-            <p className="flex items-start gap-3"><Phone className="mt-0.5 h-4 w-4 text-[#9A7C45]" /> +91 98000 12345 · Mon–Sat</p>
+            <p className="flex items-start gap-3"><Mail className="mt-0.5 h-4 w-4 text-[#9A7C45]" /> selectdresses7@gmail.com</p>
+            <p className="flex items-start gap-3"><Phone className="mt-0.5 h-4 w-4 text-[#9A7C45]" /> +91 9909747851 · Mon–Sat</p>
             <p className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 text-[#9A7C45]" /> Select Dresses Flagship Atelier, India</p>
           </div>
         </aside>

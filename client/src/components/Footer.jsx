@@ -74,6 +74,7 @@ export default function Footer() {
               <li><Link to="/kids" className="hover:text-[#D8C39E] transition-colors">Kids · Ages 1–12</Link></li>
               <li><Link to="/new-arrivals" className="hover:text-[#D8C39E] transition-colors">New Arrivals</Link></li>
               <li><Link to="/offers" className="hover:text-[#D8C39E] transition-colors">Seasonal Offers</Link></li>
+              <li><Link to="/about" className="hover:text-[#D8C39E] transition-colors">About Select Dresses</Link></li>
             </ul>
           </div>
 
@@ -136,7 +137,7 @@ export default function Footer() {
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] tracking-[0.12em] text-[#FAF8F5]/50">
           <p>© {new Date().getFullYear()} Select Dresses. All rights reserved.</p>
           <p className="text-center sm:text-right">
-            Frontend Showcase · Prepared for React, Node.js, Express &amp; MongoDB Integration
+            Select Dresses Atelier · Western, Ethnic &amp; Kids Collections
           </p>
         </div>
       </div>

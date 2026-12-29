@@ -51,14 +51,21 @@ async function request(path, options = {}) {
   }
   const token = getAuthToken()
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+    })
+  } catch {
+    throw new Error(
+      'Unable to connect to the server. Make sure the backend is running at http://localhost:5000.'
+    )
+  }
 
   if (response.status === 204) return null
 
@@ -95,6 +102,10 @@ export const api = {
   auth: {
     signup: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
     login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+    forgotPassword: (email) =>
+      request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+    resetPassword: (payload) =>
+      request('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
     me: () => request('/auth/me'),
     updateProfile: (payload) => request('/auth/me', { method: 'PUT', body: JSON.stringify(payload) }),
     changePassword: (payload) =>
@@ -200,6 +211,15 @@ export const api = {
     removeItem: (itemId) => request(`/cart/${itemId}`, { method: 'DELETE' }),
     clear: () => request('/cart', { method: 'DELETE' }),
     sync: (items) => request('/cart/sync', { method: 'POST', body: JSON.stringify({ items }) }),
+  },
+  coupons: {
+    getAll: () => request('/coupons'),
+    create: (payload) => request('/coupons', { method: 'POST', body: JSON.stringify(payload) }),
+    update: (id, payload) =>
+      request(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+    remove: (id) => request(`/coupons/${id}`, { method: 'DELETE' }),
+    validate: (code, apply = false) =>
+      request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, apply }) }),
   },
   wishlist: {
     get: () => request('/wishlist'),

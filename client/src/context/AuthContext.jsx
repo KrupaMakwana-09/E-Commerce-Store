@@ -86,7 +86,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   const signup = useCallback(
-    async ({ fullName, email, phone, password }) => {
+    async ({ fullName, email, phone, password, confirmPassword }) => {
       if (!IS_DEMO_MODE) {
         try {
           const res = await api.auth.signup({
@@ -94,6 +94,7 @@ export function AuthProvider({ children }) {
             email: email.trim().toLowerCase(),
             phone: phone.trim(),
             password,
+            confirmPassword,
           })
           setAuthToken(res.token)
           setUser(res.user)
@@ -156,7 +157,7 @@ export function AuthProvider({ children }) {
       if (!found) {
         return {
           ok: false,
-          message: 'Invalid email or password. Try creating an account.',
+          message: 'Invalid email or password.',
         }
       }
       const session = {
@@ -232,6 +233,35 @@ export function AuthProvider({ children }) {
     [user, registeredUsers]
   )
 
+  const forgotPassword = useCallback(async (email) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await api.auth.forgotPassword(email.trim().toLowerCase())
+        return { ok: true, message: res.message }
+      } catch (err) {
+        return { ok: false, message: err.message || 'Could not request a password reset.' }
+      }
+    }
+    return {
+      ok: true,
+      message: 'If an account exists for this email, password reset instructions have been sent.',
+    }
+  }, [])
+
+  const resetPassword = useCallback(async ({ token, newPassword }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await api.auth.resetPassword({ token, newPassword })
+        setAuthToken('')
+        setUser(null)
+        return { ok: true, message: res.message }
+      } catch (err) {
+        return { ok: false, message: err.message || 'Could not reset password.' }
+      }
+    }
+    return { ok: false, message: 'Connect the Express backend to reset a password.' }
+  }, [])
+
   const logout = useCallback(async () => {
     if (!IS_DEMO_MODE && getAuthToken()) {
       try {
@@ -257,6 +287,8 @@ export function AuthProvider({ children }) {
         login,
         updateProfile,
         changePassword,
+        forgotPassword,
+        resetPassword,
         logout,
       }}
     >

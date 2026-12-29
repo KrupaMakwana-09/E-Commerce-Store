@@ -10,6 +10,7 @@ import { evaluateCoupon } from '../utils/pricing.js'
 import { signToken, verifyToken } from '../utils/jwt.js'
 import { verifyPaymentSignature, verifyWebhookSignature } from '../utils/razorpay.js'
 import { requireAdmin } from '../middleware/authMiddleware.js'
+import { seedAdminUser, seedProducts } from '../seed/adminSeed.js'
 
 function createResponse() {
   return {
@@ -40,6 +41,117 @@ test('user passwords are bcrypt-hashed and never included in the safe profile', 
   assert.equal(await user.comparePassword('wrong-password'), false)
   assert.equal(Object.hasOwn(user.toSafeJSON(), 'passwordHash'), false)
   await assert.rejects(() => user.setPassword('x'.repeat(73)), /72 UTF-8 bytes/)
+})
+
+test('customer role is the default and safe profiles never expose credentials', () => {
+  const customer = new User({
+    fullName: 'Default Customer',
+    email: 'default.customer@example.com',
+    phone: '+91 98000 12345',
+  })
+  const safeCustomer = customer.toSafeJSON()
+
+  assert.equal(customer.role, 'user')
+  assert.equal(Object.hasOwn(safeCustomer, 'passwordHash'), false)
+  assert.equal(Object.hasOwn(safeCustomer, 'password'), false)
+  assert.equal(Object.hasOwn(safeCustomer, 'resetPasswordTokenHash'), false)
+  assert.equal(Object.hasOwn(safeCustomer, 'tokenVersion'), false)
+})
+
+test('admin seeding never promotes a customer or resets an existing admin password', async () => {
+  const env = {
+    ADMIN_EMAIL: 'admin@example.com',
+    ADMIN_PASSWORD: 'test-admin-password',
+  }
+  const customer = { role: 'user', setPasswordCalls: 0, saveCalls: 0 }
+  class ExistingCustomerModel {
+    static async findOne() {
+      return customer
+    }
+
+    async setPassword() {
+      customer.setPasswordCalls += 1
+    }
+
+    async save() {
+      customer.saveCalls += 1
+    }
+  }
+
+  await assert.rejects(
+    () => seedAdminUser(ExistingCustomerModel, env),
+    /will not change existing account roles or passwords/
+  )
+  assert.equal(customer.role, 'user')
+  assert.equal(customer.setPasswordCalls, 0)
+  assert.equal(customer.saveCalls, 0)
+
+  const admin = { role: 'admin', setPasswordCalls: 0, saveCalls: 0 }
+  class ExistingAdminModel {
+    static async findOne() {
+      return admin
+    }
+
+    async setPassword() {
+      admin.setPasswordCalls += 1
+    }
+
+    async save() {
+      admin.saveCalls += 1
+    }
+  }
+
+  await seedAdminUser(ExistingAdminModel, env)
+  assert.equal(admin.setPasswordCalls, 0)
+  assert.equal(admin.saveCalls, 0)
+})
+
+test('new admin seeding rejects weak passwords before persisting an account', async () => {
+  let saved = false
+  class NewAdminModel {
+    static async findOne() {
+      return null
+    }
+
+    async setPassword() {}
+
+    async save() {
+      saved = true
+    }
+  }
+
+  await assert.rejects(
+    () => seedAdminUser(NewAdminModel, {
+      ADMIN_EMAIL: 'admin@example.com',
+      ADMIN_PASSWORD: 'short-pass',
+    }),
+    /at least 12 characters/
+  )
+  assert.equal(saved, false)
+})
+
+test('product seeding backfills only missing slugs and uses insert-only upserts', async () => {
+  const calls = []
+  const product = {
+    sku: 'SD-TEST-1',
+    name: 'Existing Custom Product',
+    price: 1234,
+  }
+  const productModel = {
+    async updateOne(filter, update, options) {
+      calls.push({ filter, update, options })
+      if (update.$setOnInsert) return { upsertedCount: 1 }
+      return { matchedCount: 1 }
+    },
+  }
+
+  const inserted = await seedProducts(productModel, [product])
+  assert.equal(inserted, 1)
+  assert.deepEqual(calls[0].update, { $set: { slug: 'existing-custom-product' } })
+  assert.deepEqual(calls[1].update, {
+    $setOnInsert: { ...product, slug: 'existing-custom-product' },
+  })
+  assert.equal(calls[1].options.upsert, true)
 })
 
 test('JWTs require a strong secret and verify only HS256 signatures', () => {

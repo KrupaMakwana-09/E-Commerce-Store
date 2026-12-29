@@ -369,12 +369,17 @@ export const updateProduct = asyncHandler(async (req, res) => {
  * DELETE /api/products/:id (Admin only)
  */
 export const deleteProduct = asyncHandler(async (req, res) => {
-  const deleted = await Product.findByIdAndDelete(req.params.id)
-  if (!deleted) {
+  const archived = await Product.findByIdAndUpdate(
+    req.params.id,
+    { $set: { isActive: false } },
+    { new: true, runValidators: true }
+  )
+  if (!archived) {
     return res.status(404).json({ success: false, message: 'Product not found.' })
   }
   return res.status(200).json({
     success: true,
-    message: 'Product deleted successfully.',
+    message: 'Product archived successfully.',
+    product: archived,
   })
 })

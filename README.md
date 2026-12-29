@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Project-E--Commerce-purple" />
   <img src="https://img.shields.io/badge/Frontend-React-blue" />
   <img src="https://img.shields.io/badge/Backend-Node.js-green" />
-  <img src="https://img.shields.io/badge/Status-In%20Development-orange" />
+  <img src="https://img.shields.io/badge/Stack-React%20%7C%20Express%20%7C%20MongoDB-8A6D3B" />
 </p>
 
 ---
@@ -78,7 +78,7 @@ The project aims to deliver a professional online shopping experience with produ
 ### Database
 
 - MongoDB
-- MongoDB Atlas (planned configuration)
+- MongoDB Atlas (configured through the backend environment)
 
 ### Payment & Communication
 
@@ -160,43 +160,55 @@ npm install
 
 ### 5. Configure Environment Variables
 
-Create a `.env` file inside the server directory using `.env.example`.
+Create `server/.env` from `server/.env.example` and set your MongoDB Atlas URI,
+JWT secret, and a dedicated admin email/password. Never reuse a customer account
+as the admin account. The seed command will refuse to promote an existing customer
+or change an existing admin password.
 
-Add your actual configuration values.
+Create `client/.env` from `client/.env.example`. The local API URL should remain:
 
 ```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_secure_jwt_secret
-
-RAZORPAY_KEY_ID=your_razorpay_key
-RAZORPAY_KEY_SECRET=your_razorpay_secret
-
-SMTP_HOST=your_smtp_host
-SMTP_PORT=587
-SMTP_USER=your_email
-SMTP_PASS=your_email_password
+VITE_API_BASE_URL=http://localhost:5000/api
 ```
 
-**Important:** Never upload your actual `.env` file, passwords, API secrets or database credentials to GitHub.
+Only the Razorpay public key may use a `VITE_` variable. Database credentials,
+admin passwords, JWT secrets, Razorpay secrets, and SMTP credentials belong only
+in the server environment.
 
-### 6. Start the Backend
+### 6. Add the Safe Starter Catalog (Optional)
+
+From `server/`, run:
+
+```bash
+npm run seed
+```
+
+This is insert-only for products: matching SKUs are left unchanged. It creates
+the admin account only if the configured admin email is unused; it does not
+promote customers or reset existing admin credentials.
+
+### 7. Start the Backend and Frontend
+
+Open two terminals from the repository root:
 
 ```bash
 cd server
 npm run dev
 ```
 
-### 7. Start the Frontend
-
 ```bash
 cd client
 npm run dev
 ```
 
-Open the local URL displayed by Vite in your browser.
+Open the local URL shown by Vite. Verify backend connectivity at
+`http://localhost:5000/api/health`.
 
-*Use the actual scripts listed in each package.json. The database and external services must be configured before their dependent features can work.*
+From PowerShell, run backend tests with `Set-Location server; npm test` and build
+the frontend with `Set-Location client; npm run build`.
+
+Razorpay, Cloudinary, SMTP, and newsletter email delivery require valid service
+credentials before their external integrations can be exercised.
 
 ## 💳 Payment Integration
 
@@ -245,18 +257,6 @@ Add your actual project screenshots here.
 | Shopping Cart | Checkout |
 |---|---|
 | Add cart screenshot | Add checkout screenshot |
-
-## 🚀 Future Enhancements
-
-- Complete MongoDB Atlas configuration.
-- Advanced product recommendations.
-- Wishlist functionality.
-- Advanced analytics dashboard.
-- Enhanced order tracking.
-- Customer reviews and ratings.
-- Additional payment options.
-- Production deployment.
-- Performance optimization.
 
 ## 👩‍💻 Author
 

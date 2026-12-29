@@ -57,7 +57,7 @@ const WOMEN_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 const KIDS_SIZES = ['1-2Y', '3-4Y', '5-6Y', '7-8Y', '9-10Y', '11-12Y']
 
 export default function CollectionPage({ mode = 'women' }) {
-  const { products } = useStore()
+  const { products, productsLoading, productsError, loadProducts } = useStore()
   const [searchParams, setSearchParams] = useSearchParams()
   const meta = CONFIG[mode] || CONFIG.women
 
@@ -194,6 +194,19 @@ export default function CollectionPage({ mode = 'women' }) {
             </button>
           )}
         </div>
+
+        {productsError ? (
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-10 py-10 text-center text-sm text-rose-700">
+            {productsError}{' '}
+            <button onClick={() => loadProducts().catch(() => {})} className="underline underline-offset-4">
+              Try again
+            </button>
+          </div>
+        ) : !productsLoading && filtered.length === 0 ? (
+          <p className="max-w-[1440px] mx-auto px-6 lg:px-10 py-10 text-center text-sm text-[#756F66]">
+            No pieces match this collection yet.
+          </p>
+        ) : null}
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative">
